@@ -1,0 +1,109 @@
+use nettrack_core::analytics::RateEstimator;
+use nettrack_core::exporter::Exporter;
+use nettrack_core::models::{AppUsage, DateRangeFilter};
+use nettrack_core::monitor::create_platform_monitor;
+use nettrack_core::storage::TelemetryStorage;
+use std::time::Duration;
+
+#[test]
+fn test_byte_formatting() {
+    assert_eq!(Exporter::format_bytes(512), "512 B");
+    assert_eq!(Exporter::format_bytes(1024), "1.00 KB");
+    assert_eq!(Exporter::format_bytes(1024 * 1024), "1.00 MB");
+    assert_eq!(Exporter::format_bytes(1024 * 1024 * 1024), "1.00 GB");
+    assert_eq!(Exporter::format_bytes(1024 * 1024 * 1024 * 1024), "1.00 TB");
+}
+
+#[test]
+fn test_rate_estimator() {
+    let mut estimator = RateEstimator::new(0.5);
+    // Baseline
+    estimator.update(1000, 1000);
+    std::thread::sleep(Duration::from_millis(100));
+    // Sample +100KB rx
+    let speed = estimator.update(1000 + 102400, 1000 + 51200);
+    assert!(speed.current_rx_bps > 0.0);
+    assert!(speed.current_tx_bps > 0.0);
+    assert!(speed.peak_rx_bps >= speed.current_rx_bps);
+}
+
+#[test]
+fn test_storage_and_accumulation() {
+    let temp_dir = std::env::temp_dir().join(format!("nettrack_test_{}", std::process::id()));
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    let apps = vec![
+        AppUsage {
+            package_name: "test_browser.exe".to_string(),
+            app_name: "Test Browser".to_string(),
+            connection_count: 5,
+            ..Default::default()
+        },
+        AppUsage {
+            package_name: "test_service.exe".to_string(),
+            app_name: "Test Service".to_string(),
+            connection_count: 5,
+            ..Default::default()
+        },
+    ];
+
+    // First sample establishes baseline
+    let _ = storage.record_sample(1000, 1000, &apps);
+
+    // Second sample adds 10 MB download, 2 MB upload
+    let (delta_rx, delta_tx) = storage
+        .record_sample(1000 + 10 * 1024 * 1024, 1000 + 2 * 1024 * 1024, &apps)
+        .expect("Record sample");
+
+    assert_eq!(delta_rx, 10 * 1024 * 1024);
+    assert_eq!(delta_tx, 2 * 1024 * 1024);
+
+    let today = storage.get_today_telemetry();
+    assert_eq!(today.total_rx_bytes, 10 * 1024 * 1024);
+    assert_eq!(today.total_tx_bytes, 2 * 1024 * 1024);
+
+    let app_usages = storage.get_app_usages(&DateRangeFilter::Today);
+    assert_eq!(app_usages.len(), 2);
+    // 50% split of 10MB = 5MB
+    assert_eq!(app_usages[0].rx_bytes, 5 * 1024 * 1024);
+    assert_eq!(app_usages[1].rx_bytes, 5 * 1024 * 1024);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_export_generation() {
+    let apps = vec![AppUsage {
+        package_name: "chrome.exe".to_string(),
+        app_name: "Google Chrome".to_string(),
+        rx_bytes: 1024 * 1024 * 50,
+        tx_bytes: 1024 * 1024 * 10,
+        total_bytes: 1024 * 1024 * 60,
+        connection_count: 8,
+        icon_base64: None,
+        foreground_time_ms: None,
+    }];
+
+    let csv = Exporter::generate_csv(&apps, "Today", 1024 * 1024 * 50, 1024 * 1024 * 10);
+    assert!(csv.contains("Google Chrome"));
+    assert!(csv.contains("50.00 MB"));
+
+    let xml = Exporter::generate_excel_xml(&apps, "Today", 1024 * 1024 * 50, 1024 * 1024 * 10);
+    assert!(xml.contains("Google Chrome"));
+    assert!(xml.contains("NetTrack Telemetry"));
+}
+
+#[test]
+fn test_platform_monitor() {
+    let monitor = create_platform_monitor();
+    let ifaces = monitor.get_interface_stats().expect("Get interface stats");
+    println!("Found {} network interfaces", ifaces.len());
+    for iface in &ifaces {
+        println!(" - {} ({}): rx={}, tx={}", iface.display_name, iface.name, iface.rx_bytes, iface.tx_bytes);
+    }
+    assert!(!ifaces.is_empty());
+
+    let (rx, tx) = monitor.get_system_totals().expect("Get totals");
+    println!("System totals: RX={}, TX={}", rx, tx);
+    assert!(rx > 0 || tx > 0);
+}

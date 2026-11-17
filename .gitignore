@@ -1,0 +1,31 @@
+# Rust Build Artifacts
+/target/
+/dist/
+/.nettrack_data/
+*.pdb
+**/*.rs.bk
+
+# Node & Package Managers
+node_modules/
+package-lock.json
+
+# Android Studio & Gradle
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/.tauri/
+src-tauri/gen/android/local.properties
+src-tauri/gen/android/build/
+
+# Reference repository
+/NetTrack-original/
+
+# Temporary & Test Files
+*.tmp
+*.log
+nettrack_screen*.png
+nettrack_toast*.png

@@ -1,0 +1,22 @@
+[workspace]
+members = [
+    "nettrack-core",
+    "nettrack-cli",
+    "src-tauri",
+]
+default-members = ["src-tauri"]
+resolver = "2"
+
+# Development Profile: Optimized for rapid compilation and rich debugging
+[profile.dev]
+opt-level = 0
+debug = true
+overflow-checks = true
+
+# Release Profile: Maximum runtime performance, tiny binary size, LTO
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true

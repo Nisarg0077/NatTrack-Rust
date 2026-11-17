@@ -1,0 +1,9 @@
+[alias]
+# Direct platform aliases
+run-windows = "run --package nettrack-app"
+build-windows = "build --package nettrack-app"
+release-windows = "build --package nettrack-app --release"
+
+run-android = "apk run --package nettrack-app"
+build-android = "build --package nettrack-app --target aarch64-linux-android"
+release-android = "build --package nettrack-app --target aarch64-linux-android --release"

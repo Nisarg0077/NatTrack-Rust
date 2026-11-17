@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>NetTrack — Modern Network Telemetry</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-dark">
+  <!-- Dynamic Ambient Aurora Mesh Background -->
+  <div class="ambient-mesh">
+    <div class="aurora-blob blob-1"></div>
+    <div class="aurora-blob blob-2"></div>
+    <div class="aurora-blob blob-3"></div>
+  </div>
+
+  <!-- Hardware-Accelerated Interactive Liquid Glass WebGL Ripple Canvas -->
+  <canvas id="liquid-canvas"></canvas>
+
+  <div class="app-container">
+    <!-- Desktop Glass Sidebar -->
+    <aside class="desktop-sidebar glass-panel">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/>
+            <path d="M2 12h20"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="title">NetTrack</span>
+          <span class="subtitle">Liquid Glass 2.0</span>
+        </div>
+      </div>
+
+      <!-- Live Connection Pill -->
+      <div class="connection-pill glass-pill">
+        <span class="pulse-dot"></span>
+        <div class="pill-info">
+          <span class="pill-title">Live Telemetry</span>
+          <span class="pill-adapter" id="sidebar-adapter">Wi-Fi Active</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-tab="overview">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-tab="apps">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+          <span>Applications</span>
+        </button>
+        <button class="nav-item" data-tab="analytics">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-item" data-tab="export">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export Center</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="action-pill primary-pill" id="btn-refresh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Glass Toolbar -->
+      <header class="glass-toolbar">
+        <div class="toolbar-left">
+          <h1 id="page-title">Overview</h1>
+          <span class="telemetry-badge" id="last-updated">Updated just now</span>
+        </div>
+        <div class="toolbar-right">
+          <!-- Time Filter Pill Bar -->
+          <div class="pill-group" id="filter-pill-group">
+            <button class="pill-btn active" data-filter="today">Today</button>
+            <button class="pill-btn" data-filter="yesterday">Yesterday</button>
+            <button class="pill-btn" data-filter="7days">7D</button>
+            <button class="pill-btn" data-filter="30days">30D</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="scroll-body">
+        <!-- TAB 1: OVERVIEW -->
+        <section class="tab-pane active" id="pane-overview">
+          <!-- Real-Time Speed Dial Cards -->
+          <div class="grid-speed">
+            <div class="glass-card speed-card rx-card">
+              <div class="card-glow-rim"></div>
+              <div class="speed-header">
+                <span class="badge-icon rx-badge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 3v14M5 12l7 7 7-7"/></svg>
+                </span>
+                <span class="card-label">Download Speed</span>
+              </div>
+              <div class="speed-value-row">
+                <span class="speed-digits" id="live-rx-val">0.0</span>
+                <span class="speed-unit" id="live-rx-unit">KB/s</span>
+              </div>
+              <div class="speed-meta">
+                <span>Peak: <strong id="peak-rx-val">0.0 KB/s</strong></span>
+                <div class="spark-bar"><div class="spark-fill rx-fill" id="rx-bar"></div></div>
+              </div>
+            </div>
+
+            <div class="glass-card speed-card tx-card">
+              <div class="card-glow-rim"></div>
+              <div class="speed-header">
+                <span class="badge-icon tx-badge">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 21V7M5 12l7-7 7 7"/></svg>
+                </span>
+                <span class="card-label">Upload Speed</span>
+              </div>
+              <div class="speed-value-row">
+                <span class="speed-digits" id="live-tx-val">0.0</span>
+                <span class="speed-unit" id="live-tx-unit">KB/s</span>
+              </div>
+              <div class="speed-meta">
+                <span>Peak: <strong id="peak-tx-val">0.0 KB/s</strong></span>
+                <div class="spark-bar"><div class="spark-fill tx-fill" id="tx-bar"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Daily Summary Grouped Card -->
+          <div class="glass-card summary-card">
+            <div class="card-header-row">
+              <div>
+                <h3 class="section-title">Today's Total Consumption</h3>
+                <span class="section-subtitle" id="summary-date-label">Telemetry accumulated locally</span>
+              </div>
+              <div class="total-badge" id="today-total-badge">0.0 MB</div>
+            </div>
+
+            <div class="summary-stats-grid">
+              <div class="summary-stat-box">
+                <span class="stat-box-label">Downloaded (RX)</span>
+                <span class="stat-box-val" id="today-rx-total">0.0 MB</span>
+              </div>
+              <div class="summary-stat-box">
+                <span class="stat-box-label">Uploaded (TX)</span>
+                <span class="stat-box-val" id="today-tx-total">0.0 MB</span>
+              </div>
+              <div class="summary-stat-box">
+                <span class="stat-box-label">Peak Traffic Hour</span>
+                <span class="stat-box-val" id="today-peak-hour">--</span>
+              </div>
+              <div class="summary-stat-box">
+                <span class="stat-box-label">Active Hardware</span>
+                <span class="stat-box-val" id="today-active-iface">Wi-Fi</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Top Apps Inset Section -->
+          <div class="glass-card app-table-card">
+            <div class="card-header-row">
+              <h3 class="section-title">Top Network Applications</h3>
+              <button class="text-pill-btn" id="btn-view-all-apps">View All &rarr;</button>
+            </div>
+            <div class="app-list" id="dashboard-app-list">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: APPLICATIONS -->
+        <section class="tab-pane" id="pane-apps">
+          <div class="search-bar-row">
+            <div class="search-bubble glass-panel">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="text" id="app-search-input" placeholder="Search processes, applications...">
+            </div>
+            <div class="sort-selector glass-panel">
+              <label>Sort:</label>
+              <select id="sort-select">
+                <option value="total">Highest Usage</option>
+                <option value="rx">Most Downloaded</option>
+                <option value="tx">Most Uploaded</option>
+                <option value="name">App Name</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="glass-card app-table-card full-app-table">
+            <div class="app-list" id="full-app-list">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: ANALYTICS -->
+        <section class="tab-pane" id="pane-analytics">
+          <div class="glass-card chart-card">
+            <div class="card-header-row">
+              <div>
+                <h3 class="section-title">Hourly Usage Distribution</h3>
+                <span class="section-subtitle">24-hour network activity profile</span>
+              </div>
+            </div>
+            <div class="chart-container">
+              <div class="histogram" id="hourly-histogram">
+                <!-- 24 dynamic glass bars -->
+              </div>
+              <div class="histogram-labels" id="histogram-labels">
+                <span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card iface-card">
+            <h3 class="section-title">Hardware Network Adapters</h3>
+            <div class="iface-list" id="iface-list">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: EXPORT CENTER -->
+        <section class="tab-pane" id="pane-export">
+          <div class="glass-card export-action-card">
+            <h3 class="section-title">Export Telemetry Reports</h3>
+            <p class="section-desc">Generate professional spreadsheets (.xlsx) with styled summary headers or universal CSV reports.</p>
+            <div class="export-btn-row">
+              <button class="action-pill primary-pill" id="btn-export-xlsx">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+                <span>Export to Excel (.xlsx)</span>
+              </button>
+              <button class="action-pill glass-pill" id="btn-export-csv">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span>Export to CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card history-card">
+            <h3 class="section-title">Generated Export Archives</h3>
+            <div class="history-list" id="export-history-list">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: SETTINGS -->
+        <section class="tab-pane" id="pane-settings">
+          <div class="glass-card settings-group">
+            <h3 class="settings-group-title">Appearance & Theme</h3>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-name">Liquid Glass Style</span>
+                <span class="setting-desc">Select crystal obsidian dark or slate porcelain light</span>
+              </div>
+              <div class="pill-group" id="theme-selector">
+                <button class="pill-btn active" data-theme="dark">Dark Obsidian</button>
+                <button class="pill-btn" data-theme="light">Slate Porcelain</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card settings-group">
+            <h3 class="settings-group-title">Telemetry Engine</h3>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-name">Background Polling Interval</span>
+                <span class="setting-desc">Adjust frequency of network sample captures</span>
+              </div>
+              <select id="polling-select" class="glass-select">
+                <option value="30">Fast (30s) — Highest Accuracy</option>
+                <option value="60" selected>Recommended (1m) — Balanced</option>
+                <option value="300">Eco Low Power (5m) — Battery Saver</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-name">Launch at System Boot</span>
+                <span class="setting-desc">Starts automatically in background via Windows Task Scheduler</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-autostart">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-name">Minimize to System Tray</span>
+                <span class="setting-desc">Keeps monitoring in Windows tray with live speed tooltips</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-tray" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="glass-card settings-group">
+            <h3 class="settings-group-title">About NetTrack</h3>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-name">NetTrack Rust Engine</span>
+                <span class="setting-desc">Version 2.0.0 — Pure Rust Architecture</span>
+              </div>
+              <span class="tag-pill">v2.0-Rust</span>
+            </div>
+            <div class="setting-row">
+              <div class="setting-text">
+                <span class="setting-name">Privacy Guarantee</span>
+                <span class="setting-desc">100% offline local processing. Zero cloud telemetry.</span>
+              </div>
+              <span class="tag-pill success-tag">100% Private</span>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Mobile Floating Capsule Navigation Island -->
+    <nav class="mobile-capsule-island glass-panel">
+      <div class="capsule-slider" id="capsule-slider"></div>
+      <button class="capsule-btn active" data-tab="overview">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/></svg>
+      </button>
+      <button class="capsule-btn" data-tab="apps">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+      </button>
+      <button class="capsule-btn" data-tab="analytics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      </button>
+      <button class="capsule-btn" data-tab="export">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+      <button class="capsule-btn" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+    </nav>
+  </div>
+
+  <!-- App Detail Liquid Glass Modal Dialog -->
+  <div class="modal-backdrop" id="app-detail-modal">
+    <div class="glass-card modal-card">
+      <div class="modal-header">
+        <div class="modal-app-title-group">
+          <div class="modal-app-icon" id="modal-app-icon">🌐</div>
+          <div>
+            <h3 id="modal-app-name">Application Name</h3>
+            <span class="modal-app-pkg" id="modal-app-pkg">package.identifier</span>
+          </div>
+        </div>
+        <button class="modal-close-btn" id="modal-close">&times;</button>
+      </div>
+
+      <div class="modal-stats-grid">
+        <div class="summary-stat-box">
+          <span class="stat-box-label">Downloaded (RX)</span>
+          <span class="stat-box-val" id="modal-rx">0.0 MB</span>
+        </div>
+        <div class="summary-stat-box">
+          <span class="stat-box-label">Uploaded (TX)</span>
+          <span class="stat-box-val" id="modal-tx">0.0 MB</span>
+        </div>
+        <div class="summary-stat-box">
+          <span class="stat-box-label">Total Data</span>
+          <span class="stat-box-val" id="modal-total">0.0 MB</span>
+        </div>
+        <div class="summary-stat-box">
+          <span class="stat-box-label">Active Sockets</span>
+          <span class="stat-box-val" id="modal-conns">0</span>
+        </div>
+      </div>
+
+      <div class="modal-trend-section">
+        <span class="modal-trend-title">7-Day Historical Consumption (MB)</span>
+        <div class="trend-sparkline" id="modal-sparkline">
+          <!-- 7 day mini bars -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Island -->
+  <div class="glass-toast" id="toast">
+    <span class="toast-icon">✓</span>
+    <span class="toast-msg">Telemetry updated</span>
+  </div>
+
+  <script src="shaders/liquid_glass.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

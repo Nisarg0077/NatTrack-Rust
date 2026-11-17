@@ -1,0 +1,10 @@
+[package]
+name = "nettrack-cli"
+version = "0.1.0"
+edition = "2021"
+authors = ["NetTrack Team"]
+description = "High-performance CLI telemetry and diagnostic tool for NetTrack"
+
+[dependencies]
+nettrack-core = { path = "../nettrack-core" }
+chrono = { version = "0.4", features = ["serde"] }

@@ -1,0 +1,46 @@
+[package]
+name = "nettrack-egui"
+version = "0.1.0"
+edition = "2021"
+authors = ["NetTrack Team"]
+description = "NetTrack — 100% Native Rust Apple Liquid Glass Telemetry Application"
+
+[lib]
+name = "nettrack_mobile"
+crate-type = ["lib", "cdylib"]
+path = "src/lib.rs"
+
+[[bin]]
+name = "nettrack-egui"
+path = "src/main.rs"
+
+[dependencies]
+nettrack-core = { path = "../nettrack-core" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+eframe = { version = "0.29.1", default-features = false, features = ["default_fonts", "glow"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_System_Console",
+] }
+
+[package.metadata.android]
+package = "com.nettrack.app"
+label = "NetTrack"
+assets = "assets"
+strip = true
+
+[package.metadata.android.sdk]
+min_sdk_version = 26
+target_sdk_version = 34
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.ACCESS_NETWORK_STATE"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.PACKAGE_USAGE_STATS"

@@ -707,22 +707,31 @@ body {
 .app-title-group {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 160px;
 }
 
 .app-name {
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app-pkg {
   font-size: 11px;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app-metrics-col {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
+  flex-shrink: 0;
 }
 
 .app-bandwidth-col {
@@ -739,6 +748,7 @@ body {
 .app-rx-tx-sub {
   font-size: 11px;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .app-share-pill {

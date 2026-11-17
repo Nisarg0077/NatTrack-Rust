@@ -27,5 +27,5 @@ src-tauri/gen/android/build/
 # Temporary & Test Files
 *.tmp
 *.log
-nettrack_screen*.png
-nettrack_toast*.png
+nettrack_*.png
+test_device_*.png

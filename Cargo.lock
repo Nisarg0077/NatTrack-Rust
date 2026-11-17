@@ -1991,6 +1991,8 @@ name = "nettrack-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "jni",
+ "ndk-context",
  "serde",
  "serde_json",
  "windows-sys 0.59.0",

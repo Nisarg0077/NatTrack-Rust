@@ -1,0 +1,80 @@
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, Runtime};
+use crate::errors::{AppError, AppResult};
+
+/// Configure system tray and desktop window lifecycle behaviors
+pub fn setup_desktop_integration<R: Runtime>(app: &AppHandle<R>) -> AppResult<()> {
+    // 1. Setup System Tray
+    let show_item = MenuItem::with_id(app, "show", "Show NetTrack", true, None::<&str>)
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+    let hide_item = MenuItem::with_id(app, "hide", "Hide to Tray", true, None::<&str>)
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit NetTrack", true, None::<&str>)
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+    let menu = Menu::with_items(app, &[&show_item, &hide_item, &quit_item])
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+
+    let mut tray_builder = TrayIconBuilder::new()
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip("NetTrack — Apple Liquid Glass Telemetry")
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }
+            "hide" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
+            "quit" => {
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle();
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.unminimize();
+                    let _ = w.set_focus();
+                }
+            }
+        });
+
+    if let Some(icon) = app.default_window_icon() {
+        tray_builder = tray_builder.icon(icon.clone());
+    }
+
+    let _tray = tray_builder
+        .build(app)
+        .map_err(|e| AppError::Platform(e.to_string()))?;
+
+    // 2. Configure Desktop Window
+    if let Some(main_window) = app.get_webview_window("main") {
+        let _ = main_window.center();
+        let _ = main_window.set_focus();
+
+        // Intercept close button -> minimize to system tray instead of exiting
+        let win_clone = main_window.clone();
+        main_window.on_window_event(move |event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = win_clone.hide();
+            }
+        });
+    }
+
+    Ok(())
+}

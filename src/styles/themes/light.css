@@ -1,0 +1,50 @@
+/* ==========================================================================
+   Slate Porcelain Theme — Apple Liquid Glass (Light)
+   ========================================================================== */
+
+.theme-light {
+  --color-bg-base: #f0f3f8;
+  --color-bg-gradient: radial-gradient(ellipse 90% 80% at 50% -20%, #ffffff 0%, #e8edf5 85%);
+
+  /* Glass Backgrounds */
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-bg-hover: rgba(255, 255, 255, 0.85);
+  --glass-bg-active: rgba(245, 248, 252, 0.95);
+  --glass-elevated-bg: rgba(255, 255, 255, 0.88);
+  --glass-capsule-bg: rgba(255, 255, 255, 0.78);
+  --glass-dock-bg: rgba(255, 255, 255, 0.85);
+
+  /* Glass Borders & Edge Highlights */
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-border-subtle: rgba(0, 0, 0, 0.04);
+  --glass-border-elevated: rgba(0, 0, 0, 0.12);
+  --glass-border-hover: rgba(0, 0, 0, 0.16);
+
+  /* Specular Rim Highlights */
+  --glass-specular-top: rgba(255, 255, 255, 0.95);
+  --glass-specular-rim: rgba(255, 255, 255, 0.75);
+
+  /* Shadows */
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  --glass-shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.10);
+
+  /* Typography */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-tertiary: #94a3b8;
+  --text-inverted: #ffffff;
+
+  /* Apple System Accents */
+  --accent-blue: #007AFF;
+  --accent-blue-glow: rgba(0, 122, 255, 0.25);
+  --accent-green: #34C759;
+  --accent-green-glow: rgba(52, 199, 89, 0.25);
+  --accent-red: #FF3B30;
+  --accent-red-glow: rgba(255, 59, 48, 0.25);
+  --accent-orange: #FF9500;
+  --accent-purple: #AF52DE;
+  --accent-cyan: #32ADE6;
+
+  /* Separator */
+  --separator: rgba(0, 0, 0, 0.06);
+}

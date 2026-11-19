@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" class="theme-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NetTrack</title>
+  <link rel="icon" type="image/png" href="/assets/icon.png" />
+  <meta name="theme-color" content="#080a10" />
+  <meta name="color-scheme" content="dark light" />
+  <script>
+    // Native Hardening: Prevent web browser default behaviors
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    window.addEventListener('dragover', (e) => e.preventDefault());
+    window.addEventListener('drop', (e) => e.preventDefault());
+    window.addEventListener('keydown', (e) => {
+      // Prevent browser refresh, view-source, find, and print shortcuts
+      if (
+        e.key === 'F5' ||
+        ((e.ctrlKey || e.metaKey) && ['r', 'R', 'u', 'U', 'p', 'P', 'g', 'G', 's', 'S'].includes(e.key))
+      ) {
+        e.preventDefault();
+      }
+    });
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

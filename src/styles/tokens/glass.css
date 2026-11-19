@@ -1,0 +1,97 @@
+/* ==========================================================================
+   Apple Liquid Glass Tokens & Specular Lighting System
+   Inspired by iOS 26, macOS Tahoe, and Cupertino Human Interface Guidelines
+   ========================================================================== */
+
+:root {
+  /* Continuous Squircle Radius Tokens */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+  --radius-3xl: 32px;
+  --radius-capsule: 9999px;
+
+  /* Cupertino Spring Animations */
+  --spring-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+
+  /* Transition Speeds */
+  --speed-fast: 150ms;
+  --speed-normal: 250ms;
+  --speed-slow: 400ms;
+}
+
+/* Glass Base Layering */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 
+    var(--glass-shadow),
+    inset 0 1px 1px 0 var(--glass-specular-top);
+  transition: all var(--speed-normal) var(--spring-snappy);
+}
+
+.glass-panel-elevated {
+  background: var(--glass-elevated-bg);
+  backdrop-filter: blur(36px) saturate(200%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  border: 1px solid var(--glass-border-elevated);
+  box-shadow: 
+    var(--glass-shadow-elevated),
+    inset 0 1px 1.5px 0 var(--glass-specular-top);
+}
+
+.glass-capsule {
+  border-radius: var(--radius-capsule);
+  background: var(--glass-capsule-bg);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 
+    0 12px 40px rgba(0, 0, 0, 0.35),
+    inset 0 1px 1px 0 var(--glass-specular-top);
+}
+
+/* Interactive Glass States */
+.glass-interactive:hover {
+  background: var(--glass-bg-hover);
+  border-color: var(--glass-border-hover);
+  transform: translateY(-1.5px);
+  box-shadow: 
+    var(--glass-shadow-elevated),
+    inset 0 1px 1.5px 0 var(--glass-specular-top);
+}
+
+.glass-interactive:active {
+  transform: translateY(0.5px) scale(0.99);
+  background: var(--glass-bg-active);
+}
+
+/* Specular Rim Shimmer */
+.specular-rim {
+  position: relative;
+  overflow: hidden;
+}
+
+.specular-rim::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--glass-specular-top) 30%,
+    var(--glass-specular-top) 70%,
+    transparent 100%
+  );
+  pointer-events: none;
+}

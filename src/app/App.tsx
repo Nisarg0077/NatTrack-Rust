@@ -1,70 +1,250 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { TauriClient } from '../services/tauri';
-import type { DashboardPayload, SystemInfo } from '../types/telemetry';
+import { DesktopSidebar } from '../components/navigation/DesktopSidebar';
+import { DesktopToolbar } from '../components/navigation/DesktopToolbar';
+import { MobileCapsuleNav, type NavTab } from '../components/navigation/MobileCapsuleNav';
+import { DashboardView } from '../features/dashboard/DashboardView';
+import { AppsView } from '../features/apps/AppsView';
+import { AppDetailModal } from '../features/apps/AppDetailModal';
+import { AnalyticsView } from '../features/analytics/AnalyticsView';
+import { ExportView } from '../features/export/ExportView';
+import { SettingsView } from '../features/settings/SettingsView';
+import { GlassToast, type ToastMessage } from '../components/glass';
+import type {
+  DashboardPayload,
+  AppUsage,
+  ExportRecord,
+  DateRangeFilter,
+  ExportFormat,
+  TelemetrySettings,
+  SystemInfo,
+} from '../types/telemetry';
 
 export default function App() {
+  const [currentTab, setCurrentTab] = useState<NavTab>('overview');
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
-  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [apps, setApps] = useState<AppUsage[]>([]);
+  const [exportHistory, setExportHistory] = useState<ExportRecord[]>([]);
+  const [filter, setFilter] = useState<DateRangeFilter>('today');
+  const [selectedApp, setSelectedApp] = useState<AppUsage | null>(null);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [settings, setSettings] = useState<TelemetrySettings>({
+    polling_interval_secs: 60,
+    start_at_boot: false,
+    minimize_to_tray: true,
+    theme: 'dark',
+    monthly_data_limit_mb: 51200,
+    alert_threshold_percent: 85,
+  });
+
+  // Load initial telemetry & system configuration
+  const loadInitialData = useCallback(async () => {
+    try {
+      const [sys, dash, appList, history, userSettings] = await Promise.all([
+        TauriClient.getSystemInfo(),
+        TauriClient.getDashboard(),
+        TauriClient.getApps(filter),
+        TauriClient.getExportHistory(),
+        TauriClient.getSettings(),
+      ]);
+      setSystemInfo(sys);
+      setDashboard(dash);
+      setApps(appList);
+      setExportHistory(history);
+      setSettings(userSettings);
+      if (userSettings.theme === 'light') {
+        setTheme('light');
+        document.documentElement.className = 'theme-light';
+      }
+    } catch (err: any) {
+      setToast({
+        id: 'init-err',
+        type: 'error',
+        title: 'Telemetry Initialization',
+        message: err?.message || 'Could not connect to native engine',
+      });
+    }
+  }, [filter]);
 
   useEffect(() => {
-    // Detect system info & initial telemetry
-    TauriClient.getSystemInfo().then(setSystemInfo);
-    TauriClient.getDashboard().then(setDashboard);
+    loadInitialData();
+  }, [loadInitialData]);
 
-    const interval = setInterval(() => {
-      TauriClient.getRealtime().then((speed) => {
+  // Real-time 1-second speedometer loop
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const speed = await TauriClient.getRealtime();
         setDashboard((prev) => (prev ? { ...prev, speed } : prev));
-      });
+      } catch {
+        // Silently skip transient polling drops
+      }
     }, 1000);
 
-    return () => clearInterval(interval);
+    return () => clearInterval(timer);
   }, []);
 
+  // Filter change handler
+  const handleFilterChange = async (nextFilter: DateRangeFilter) => {
+    setFilter(nextFilter);
+    try {
+      const updatedApps = await TauriClient.getApps(nextFilter);
+      setApps(updatedApps);
+    } catch (err: any) {
+      setToast({
+        id: 'filter-err',
+        type: 'error',
+        title: 'Filter Error',
+        message: err?.message || 'Failed to update filter',
+      });
+    }
+  };
+
+  // Immediate manual refresh
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      const refreshed = await TauriClient.refreshTelemetry();
+      setDashboard(refreshed);
+      const updatedApps = await TauriClient.getApps(filter);
+      setApps(updatedApps);
+      setToast({
+        id: 'refresh-ok',
+        type: 'success',
+        title: 'Telemetry Synchronized',
+        message: 'Loaded latest hardware counters',
+        duration: 2500,
+      });
+    } catch (err: any) {
+      setToast({
+        id: 'refresh-err',
+        type: 'error',
+        title: 'Refresh Error',
+        message: err?.message || 'Failed to refresh telemetry',
+      });
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
+
+  // Theme toggle
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     document.documentElement.className = next === 'dark' ? 'theme-dark' : 'theme-light';
+    TauriClient.updateSettings({ ...settings, theme: next });
+  };
+
+  // Export report
+  const handleExport = async (format: ExportFormat, exportFilter: DateRangeFilter) => {
+    try {
+      const record = await TauriClient.exportReport(format, exportFilter);
+      setExportHistory((prev) => [record, ...prev]);
+      setToast({
+        id: 'export-ok',
+        type: 'success',
+        title: 'Export Generated',
+        message: `Saved ${record.file_name} (${(record.size_bytes / 1024).toFixed(1)} KB)`,
+        duration: 4500,
+      });
+    } catch (err: any) {
+      setToast({
+        id: 'export-err',
+        type: 'error',
+        title: 'Export Failed',
+        message: err?.message || 'Could not write export file',
+      });
+    }
+  };
+
+  // View title helper
+  const getTabTitle = () => {
+    switch (currentTab) {
+      case 'overview':
+        return 'Network Overview';
+      case 'apps':
+        return 'Application Bandwidth';
+      case 'analytics':
+        return 'Analytics & Distribution';
+      case 'export':
+        return 'Export Telemetry';
+      case 'settings':
+        return 'Preferences & Engine';
+    }
   };
 
   return (
-    <div className="flex flex-col h-screen w-screen p-6 overflow-hidden">
-      <header className="flex justify-between items-center mb-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">NetTrack</h1>
-          <p className="text-sm opacity-70">
-            {systemInfo ? `${systemInfo.engine_backend} (${systemInfo.platform})` : 'Initializing engine...'}
-          </p>
-        </div>
-        <button
-          onClick={toggleTheme}
-          className="glass-panel px-4 py-2 rounded-squircle-sm text-xs font-semibold glass-interactive"
-        >
-          {theme === 'dark' ? '🌙 Dark Obsidian' : '☀️ Slate Porcelain'}
-        </button>
-      </header>
+    <div className="flex h-screen w-screen overflow-hidden bg-bg-base text-text-primary select-none">
+      {/* 1. Desktop macOS Tahoe Sidebar (Hidden on Mobile) */}
+      <DesktopSidebar
+        currentTab={currentTab}
+        onSelectTab={setCurrentTab}
+        activeInterface={dashboard?.active_interface}
+        appVersion={systemInfo?.app_version}
+      />
 
-      <main className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="glass-panel p-6 rounded-squircle-lg flex flex-col justify-between">
-          <span className="text-xs uppercase tracking-wider opacity-60">Download Throughput</span>
-          <div className="text-4xl font-extrabold text-ios-blue my-2">
-            {dashboard ? `${(dashboard.speed.current_rx_bps / 8 / 1024).toFixed(1)} KB/s` : '0.0 KB/s'}
-          </div>
-          <span className="text-xs opacity-50">
-            Peak: {dashboard ? `${(dashboard.speed.peak_rx_bps / 8 / 1024).toFixed(1)} KB/s` : '0.0 KB/s'}
-          </span>
-        </div>
+      {/* 2. Main Body Content Area */}
+      <div className="flex-1 flex flex-col h-full overflow-hidden relative">
+        {/* Desktop Frosted Toolbar (Top) */}
+        <DesktopToolbar
+          title={getTabTitle()}
+          subtitle={dashboard ? `Updated ${new Date(dashboard.last_updated_millis).toLocaleTimeString()}` : 'Connecting...'}
+          filter={filter}
+          onFilterChange={handleFilterChange}
+          onRefresh={handleRefresh}
+          isRefreshing={isRefreshing}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onSearchClick={() => setCurrentTab('apps')}
+        />
 
-        <div className="glass-panel p-6 rounded-squircle-lg flex flex-col justify-between">
-          <span className="text-xs uppercase tracking-wider opacity-60">Upload Throughput</span>
-          <div className="text-4xl font-extrabold text-ios-green my-2">
-            {dashboard ? `${(dashboard.speed.current_tx_bps / 8 / 1024).toFixed(1)} KB/s` : '0.0 KB/s'}
+        {/* Scrollable Viewport */}
+        <main className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
+          <div className="max-w-6xl mx-auto">
+            {currentTab === 'overview' && (
+              <DashboardView
+                data={dashboard}
+                onSelectApp={setSelectedApp}
+                onViewAllApps={() => setCurrentTab('apps')}
+              />
+            )}
+            {currentTab === 'apps' && <AppsView apps={apps} onSelectApp={setSelectedApp} />}
+            {currentTab === 'analytics' && <AnalyticsView data={dashboard} />}
+            {currentTab === 'export' && (
+              <ExportView history={exportHistory} onExport={handleExport} filter={filter} />
+            )}
+            {currentTab === 'settings' && (
+              <SettingsView
+                settings={settings}
+                onUpdateSettings={(s) => {
+                  setSettings(s);
+                  TauriClient.updateSettings(s);
+                }}
+                systemInfo={systemInfo}
+                theme={theme}
+                onToggleTheme={toggleTheme}
+              />
+            )}
           </div>
-          <span className="text-xs opacity-50">
-            Peak: {dashboard ? `${(dashboard.speed.peak_tx_bps / 8 / 1024).toFixed(1)} KB/s` : '0.0 KB/s'}
-          </span>
-        </div>
-      </main>
+        </main>
+
+        {/* 3. Mobile Floating Capsule Navigation (Android/iOS 26 Style from ref_android.png) */}
+        <MobileCapsuleNav
+          currentTab={currentTab}
+          onSelectTab={setCurrentTab}
+          onSearchClick={() => setCurrentTab('apps')}
+          currentDownloadBps={dashboard?.speed.current_rx_bps}
+        />
+      </div>
+
+      {/* 4. App Detail Modal */}
+      <AppDetailModal app={selectedApp} onClose={() => setSelectedApp(null)} />
+
+      {/* 5. Centered Liquid Glass Toast Notifications */}
+      <GlassToast toast={toast} onDismiss={() => setToast(null)} />
     </div>
   );
 }

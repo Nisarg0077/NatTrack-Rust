@@ -10,6 +10,7 @@ import { AnalyticsView } from '../features/analytics/AnalyticsView';
 import { ExportView } from '../features/export/ExportView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { GlassToast, type ToastMessage } from '../components/glass';
+import { LiquidGlassBackground } from '../components/glass/LiquidGlassBackground';
 import type {
   DashboardPayload,
   AppUsage,
@@ -177,7 +178,10 @@ export default function App() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-bg-base text-text-primary select-none">
+    <div className="relative flex h-screen w-screen overflow-hidden bg-bg-base text-text-primary select-none">
+      {/* 0. Ambient Fluid Aurora Mesh & Liquid Ripples Background */}
+      <LiquidGlassBackground />
+
       {/* 1. Desktop macOS Tahoe Sidebar (Hidden on Mobile) */}
       <DesktopSidebar
         currentTab={currentTab}
@@ -202,13 +206,15 @@ export default function App() {
         />
 
         {/* Scrollable Viewport */}
-        <main className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
+        <main className="flex-1 overflow-y-auto px-4 md:px-8 pt-4 sm:pt-6 pb-32 md:pb-6">
           <div className="max-w-6xl mx-auto">
             {currentTab === 'overview' && (
               <DashboardView
                 data={dashboard}
                 onSelectApp={setSelectedApp}
                 onViewAllApps={() => setCurrentTab('apps')}
+                filter={filter}
+                onFilterChange={handleFilterChange}
               />
             )}
             {currentTab === 'apps' && <AppsView apps={apps} onSelectApp={setSelectedApp} />}

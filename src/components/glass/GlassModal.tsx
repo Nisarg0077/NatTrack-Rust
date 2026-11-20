@@ -46,13 +46,13 @@ export const GlassModal: React.FC<GlassModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 dark:bg-black/65 backdrop-blur-md transition-all duration-300 animate-in fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 dark:bg-black/75 backdrop-blur-2xl transition-all duration-300 animate-in fade-in"
       onClick={onClose}
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-md animate-in zoom-in-95 duration-200">
         <GlassSurface
           variant="elevated"
-          className="p-6 rounded-squircle-2xl shadow-glass-elevated border border-white/20 dark:border-white/15 relative overflow-hidden"
+          className="p-6 rounded-squircle-2xl shadow-glass-elevated border border-white/30 dark:border-white/20 relative overflow-hidden"
         >
           {/* Header */}
           <div className="flex items-start justify-between mb-4">

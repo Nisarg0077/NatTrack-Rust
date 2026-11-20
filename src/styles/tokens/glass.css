@@ -25,73 +25,107 @@
   --speed-slow: 400ms;
 }
 
-/* Glass Base Layering */
+/* Glass Base Layering with Directional Specular Sheen */
 .glass-panel {
-  background: var(--glass-bg);
-  backdrop-filter: blur(28px) saturate(190%);
-  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.03) 40%,
+    rgba(255, 255, 255, 0.07) 100%
+  ), var(--glass-bg);
+  backdrop-filter: blur(36px) saturate(220%);
+  -webkit-backdrop-filter: blur(36px) saturate(220%);
   border: 1px solid var(--glass-border);
+  border-top-color: var(--glass-border-top);
   box-shadow: 
     var(--glass-shadow),
-    inset 0 1px 1px 0 var(--glass-specular-top);
+    inset 0 1.5px 1px 0 var(--glass-specular-top),
+    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.35);
   transition: all var(--speed-normal) var(--spring-snappy);
 }
 
 .glass-panel-elevated {
-  background: var(--glass-elevated-bg);
-  backdrop-filter: blur(36px) saturate(200%);
-  -webkit-backdrop-filter: blur(36px) saturate(200%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.05) 45%,
+    rgba(255, 255, 255, 0.1) 100%
+  ), var(--glass-elevated-bg);
+  backdrop-filter: blur(48px) saturate(250%);
+  -webkit-backdrop-filter: blur(48px) saturate(250%);
   border: 1px solid var(--glass-border-elevated);
+  border-top-color: #ffffff;
   box-shadow: 
     var(--glass-shadow-elevated),
-    inset 0 1px 1.5px 0 var(--glass-specular-top);
+    inset 0 2px 1.5px 0 #ffffff,
+    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.45);
 }
 
+/* Floating Capsule Bar (from ref_android.png) */
 .glass-capsule {
   border-radius: var(--radius-capsule);
-  background: var(--glass-capsule-bg);
-  backdrop-filter: blur(32px) saturate(200%);
-  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.07) 50%,
+    rgba(255, 255, 255, 0.12) 100%
+  ), var(--glass-capsule-bg);
+  backdrop-filter: blur(44px) saturate(240%);
+  -webkit-backdrop-filter: blur(44px) saturate(240%);
   border: 1px solid var(--glass-border);
+  border-top-color: #ffffff;
   box-shadow: 
-    0 12px 40px rgba(0, 0, 0, 0.35),
-    inset 0 1px 1px 0 var(--glass-specular-top);
+    0 18px 50px -6px rgba(0, 0, 0, 0.7),
+    0 0 0 1px rgba(255, 255, 255, 0.15),
+    inset 0 2px 1.5px 0 rgba(255, 255, 255, 0.75),
+    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.4);
 }
 
 /* Interactive Glass States */
+.glass-interactive {
+  position: relative;
+  overflow: hidden;
+}
+
 .glass-interactive:hover {
-  background: var(--glass-bg-hover);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.08) 100%
+  ), var(--glass-bg-hover);
   border-color: var(--glass-border-hover);
-  transform: translateY(-1.5px);
+  border-top-color: #ffffff;
+  transform: translateY(-2px);
   box-shadow: 
     var(--glass-shadow-elevated),
-    inset 0 1px 1.5px 0 var(--glass-specular-top);
+    inset 0 2px 1.5px 0 #ffffff,
+    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.4);
 }
 
 .glass-interactive:active {
-  transform: translateY(0.5px) scale(0.99);
+  transform: translateY(1px) scale(0.985);
   background: var(--glass-bg-active);
 }
 
 /* Specular Rim Shimmer */
 .specular-rim {
   position: relative;
-  overflow: hidden;
 }
 
-.specular-rim::after {
+.specular-rim::before {
   content: '';
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  left: 3%;
+  right: 3%;
   height: 1px;
   background: linear-gradient(
     90deg,
     transparent 0%,
-    var(--glass-specular-top) 30%,
-    var(--glass-specular-top) 70%,
+    rgba(255, 255, 255, 0.7) 30%,
+    rgba(255, 255, 255, 0.7) 70%,
     transparent 100%
   );
   pointer-events: none;
+  z-index: 10;
 }

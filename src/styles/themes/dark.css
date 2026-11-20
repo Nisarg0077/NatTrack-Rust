@@ -1,51 +1,54 @@
 /* ==========================================================================
    Dark Obsidian Theme — Apple Liquid Glass (Default)
+   Inspired by iOS 26, macOS Tahoe, and Cupertino Human Interface Guidelines
    ========================================================================== */
 
 :root,
 .theme-dark {
-  --color-bg-base: #080a10;
-  --color-bg-gradient: radial-gradient(ellipse 90% 80% at 50% -20%, #17243c 0%, #080a10 85%);
+  --color-bg-base: #05070c;
+  --color-bg-gradient: radial-gradient(ellipse 120% 100% at 50% -15%, #101c32 0%, #05070c 100%);
 
-  /* Glass Backgrounds */
-  --glass-bg: rgba(18, 24, 38, 0.65);
-  --glass-bg-hover: rgba(28, 38, 58, 0.75);
-  --glass-bg-active: rgba(35, 48, 72, 0.85);
-  --glass-elevated-bg: rgba(24, 32, 50, 0.82);
-  --glass-capsule-bg: rgba(20, 26, 42, 0.78);
-  --glass-dock-bg: rgba(16, 22, 36, 0.82);
+  /* Translucent Liquid Glass Backgrounds */
+  --glass-bg: rgba(18, 25, 42, 0.48);
+  --glass-bg-hover: rgba(28, 38, 62, 0.62);
+  --glass-bg-active: rgba(35, 48, 78, 0.72);
+  --glass-elevated-bg: rgba(22, 30, 50, 0.65);
+  --glass-capsule-bg: rgba(18, 26, 44, 0.62);
+  --glass-dock-bg: rgba(14, 20, 36, 0.75);
 
-  /* Glass Borders & Edge Highlights */
-  --glass-border: rgba(255, 255, 255, 0.12);
-  --glass-border-subtle: rgba(255, 255, 255, 0.06);
-  --glass-border-elevated: rgba(255, 255, 255, 0.18);
-  --glass-border-hover: rgba(255, 255, 255, 0.24);
+  /* Directional & Specular Borders */
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-border-top: rgba(255, 255, 255, 0.45);
+  --glass-border-subtle: rgba(255, 255, 255, 0.08);
+  --glass-border-elevated: rgba(255, 255, 255, 0.28);
+  --glass-border-hover: rgba(255, 255, 255, 0.35);
 
-  /* Specular Rim Highlights */
-  --glass-specular-top: rgba(255, 255, 255, 0.45);
-  --glass-specular-rim: rgba(255, 255, 255, 0.25);
+  /* Specular Rim Highlights & Inner Reflections */
+  --glass-specular-top: rgba(255, 255, 255, 0.65);
+  --glass-specular-rim: rgba(255, 255, 255, 0.35);
+  --glass-inner-shadow: inset 0 -1px 2px rgba(0, 0, 0, 0.4);
 
   /* Shadows */
-  --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  --glass-shadow-elevated: 0 16px 48px rgba(0, 0, 0, 0.65);
+  --glass-shadow: 0 10px 32px -4px rgba(0, 0, 0, 0.55);
+  --glass-shadow-elevated: 0 20px 48px -8px rgba(0, 0, 0, 0.75);
 
   /* Typography */
-  --text-primary: #f5f7fc;
-  --text-secondary: #94a1b8;
-  --text-tertiary: #64748b;
-  --text-inverted: #080a10;
+  --text-primary: #f5f8ff;
+  --text-secondary: #9aa8c2;
+  --text-tertiary: #6b7c99;
+  --text-inverted: #05070c;
 
   /* Apple System Accents */
   --accent-blue: #007AFF;
-  --accent-blue-glow: rgba(0, 122, 255, 0.4);
+  --accent-blue-glow: rgba(0, 122, 255, 0.45);
   --accent-green: #34C759;
-  --accent-green-glow: rgba(52, 199, 89, 0.45);
+  --accent-green-glow: rgba(52, 199, 89, 0.5);
   --accent-red: #FF3B30;
-  --accent-red-glow: rgba(255, 59, 48, 0.4);
+  --accent-red-glow: rgba(255, 59, 48, 0.45);
   --accent-orange: #FF9500;
   --accent-purple: #AF52DE;
   --accent-cyan: #32ADE6;
 
   /* Separator */
-  --separator: rgba(255, 255, 255, 0.08);
+  --separator: rgba(255, 255, 255, 0.1);
 }

@@ -22,7 +22,7 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
   ...props
 }) => {
   const baseClasses =
-    'relative inline-flex items-center justify-center font-medium transition-all duration-200 select-none outline-none focus-visible:ring-2 focus-visible:ring-ios-blue/50 active:scale-[0.97] disabled:opacity-45 disabled:pointer-events-none disabled:active:scale-100';
+    'relative inline-flex items-center justify-center font-semibold tracking-tight transition-all duration-200 select-none outline-none focus-visible:ring-2 focus-visible:ring-ios-blue/50 active:scale-[0.96] disabled:opacity-45 disabled:pointer-events-none disabled:active:scale-100';
 
   const sizeClasses = {
     sm: 'text-xs px-3.5 py-1.5 rounded-squircle-sm gap-1.5',
@@ -33,11 +33,11 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
 
   const variantClasses = {
     primary:
-      'bg-ios-blue text-white shadow-glass-glow-blue border border-white/25 hover:brightness-110 active:brightness-95',
+      'bg-gradient-to-b from-[#248eff] to-[#007AFF] text-white shadow-glass-glow-blue border border-white/35 hover:brightness-110 active:brightness-95 [box-shadow:0_0_24px_rgba(0,122,255,0.45),inset_0_1px_1px_rgba(255,255,255,0.6)]',
     destructive:
-      'bg-ios-red text-white shadow-glass-glow-red border border-white/25 hover:brightness-110 active:brightness-95',
+      'bg-gradient-to-b from-[#ff544a] to-[#FF3B30] text-white shadow-glass-glow-red border border-white/35 hover:brightness-110 active:brightness-95 [box-shadow:0_0_24px_rgba(255,59,48,0.45),inset_0_1px_1px_rgba(255,255,255,0.6)]',
     neutral:
-      'glass-panel text-text-primary hover:bg-white/10 dark:hover:bg-white/15 active:bg-white/5 border-glass-border',
+      'glass-panel text-text-primary hover:bg-white/15 dark:hover:bg-white/10 active:bg-white/5 border-glass-border',
     ghost:
       'bg-transparent text-text-primary hover:bg-white/10 active:bg-white/5 border border-transparent hover:border-glass-border-subtle',
   };
@@ -64,9 +64,9 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
         </svg>
       ) : (
         <>
-          {icon && iconPosition === 'left' && <span className="inline-flex shrink-0">{icon}</span>}
+          {icon && iconPosition === 'left' && <span className="shrink-0">{icon}</span>}
           {children && <span>{children}</span>}
-          {icon && iconPosition === 'right' && <span className="inline-flex shrink-0">{icon}</span>}
+          {icon && iconPosition === 'right' && <span className="shrink-0">{icon}</span>}
         </>
       )}
     </button>

@@ -34,7 +34,7 @@ export const DesktopToolbar: React.FC<DesktopToolbarProps> = ({
   ];
 
   return (
-    <header className="flex items-center justify-between px-6 py-3.5 glass-panel border-b border-glass-border rounded-none select-none shrink-0 z-20">
+    <header className="flex items-center justify-between px-4 sm:px-6 pt-9 sm:pt-3.5 pb-3.5 glass-panel border-b border-glass-border rounded-none select-none shrink-0 z-20">
       {/* Left Navigation History & Breadcrumb (macOS Tahoe style from ref_desktop.png) */}
       <div className="flex items-center gap-4">
         <div className="hidden sm:flex items-center gap-1 bg-white/5 dark:bg-white/[0.03] border border-white/10 dark:border-white/5 rounded-capsule p-0.5">

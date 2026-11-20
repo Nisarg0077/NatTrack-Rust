@@ -3,30 +3,31 @@
    ========================================================================== */
 
 .theme-light {
-  --color-bg-base: #f0f3f8;
-  --color-bg-gradient: radial-gradient(ellipse 90% 80% at 50% -20%, #ffffff 0%, #e8edf5 85%);
+  --color-bg-base: #eaf0f8;
+  --color-bg-gradient: radial-gradient(ellipse 100% 90% at 50% -20%, #ffffff 0%, #dfe7f2 100%);
 
   /* Glass Backgrounds */
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-hover: rgba(255, 255, 255, 0.85);
-  --glass-bg-active: rgba(245, 248, 252, 0.95);
-  --glass-elevated-bg: rgba(255, 255, 255, 0.88);
-  --glass-capsule-bg: rgba(255, 255, 255, 0.78);
-  --glass-dock-bg: rgba(255, 255, 255, 0.85);
+  --glass-bg: rgba(255, 255, 255, 0.65);
+  --glass-bg-hover: rgba(255, 255, 255, 0.82);
+  --glass-bg-active: rgba(240, 245, 252, 0.92);
+  --glass-elevated-bg: rgba(255, 255, 255, 0.82);
+  --glass-capsule-bg: rgba(255, 255, 255, 0.75);
+  --glass-dock-bg: rgba(255, 255, 255, 0.82);
 
   /* Glass Borders & Edge Highlights */
-  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.6);
+  --glass-border-top: #ffffff;
   --glass-border-subtle: rgba(0, 0, 0, 0.04);
-  --glass-border-elevated: rgba(0, 0, 0, 0.12);
-  --glass-border-hover: rgba(0, 0, 0, 0.16);
+  --glass-border-elevated: rgba(255, 255, 255, 0.8);
+  --glass-border-hover: rgba(255, 255, 255, 0.95);
 
   /* Specular Rim Highlights */
-  --glass-specular-top: rgba(255, 255, 255, 0.95);
-  --glass-specular-rim: rgba(255, 255, 255, 0.75);
+  --glass-specular-top: #ffffff;
+  --glass-specular-rim: rgba(255, 255, 255, 0.85);
 
   /* Shadows */
-  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
-  --glass-shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.10);
+  --glass-shadow: 0 10px 30px -4px rgba(15, 23, 42, 0.08);
+  --glass-shadow-elevated: 0 18px 44px -8px rgba(15, 23, 42, 0.14);
 
   /* Typography */
   --text-primary: #0f172a;

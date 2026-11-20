@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { TauriClient } from '../services/tauri';
 import { DesktopSidebar } from '../components/navigation/DesktopSidebar';
-import { DesktopToolbar } from '../components/navigation/DesktopToolbar';
+import { GlassToolbar } from '../components/original/GlassToolbar';
 import { MobileCapsuleNav, type NavTab } from '../components/navigation/MobileCapsuleNav';
 import { DashboardView } from '../features/dashboard/DashboardView';
 import { AppsView } from '../features/apps/AppsView';
@@ -196,17 +196,17 @@ export default function App() {
 
       {/* 2. Main Body Content Area */}
       <div className="flex-1 flex flex-col h-full overflow-hidden relative">
-        {/* Desktop Frosted Toolbar (Top) */}
-        <DesktopToolbar
+        {/* Original GlassToolbar (1:1 with NetTrack-original/lib/core/design_system/glass_toolbar.dart) */}
+        <GlassToolbar
           title={getTabTitle()}
-          subtitle={dashboard ? `Updated ${new Date(dashboard.last_updated_millis).toLocaleTimeString()}` : 'Connecting...'}
-          filter={filter}
-          onFilterChange={handleFilterChange}
+          activeInterface={dashboard?.active_interface || 'Cellular / Wi-Fi'}
+          isLive={true}
+          selectedRange={filter}
+          onSelectRange={handleFilterChange}
           onRefresh={handleRefresh}
           isRefreshing={isRefreshing}
           theme={theme}
           onToggleTheme={toggleTheme}
-          onSearchClick={() => setCurrentTab('apps')}
         />
 
         {/* Scrollable Viewport */}

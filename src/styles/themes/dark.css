@@ -1,41 +1,39 @@
 /* ==========================================================================
-   Dark Obsidian Theme — Apple Industrial Precision
+   NetTrack Original Dark Theme — Deep Obsidian
+   Direct 1:1 Port from NetTrack-original/lib/core/theme/app_colors.dart
    ========================================================================== */
 
 :root,
 .theme-dark {
-  --color-bg-base: #0A0D14;
-  --color-bg-subtle: #101520;
-  --color-bg-gradient: radial-gradient(120% 70% at 50% -10%, #151C2C 0%, #0A0D14 100%);
+  /* Brand */
+  --color-primary: #007AFF;
+  --color-secondary: #5856D6;
 
-  /* Apple System Materials */
-  --material-regular: rgba(18, 23, 34, 0.75);
-  --material-hover: rgba(24, 31, 46, 0.82);
-  --material-active: rgba(28, 36, 54, 0.92);
-  --material-elevated: rgba(20, 26, 40, 0.88);
-  --material-capsule: rgba(16, 21, 32, 0.82);
-  --material-sidebar: rgba(13, 17, 26, 0.85);
+  /* Status */
+  --color-success: #34C759;
+  --color-warning: #FF9500;
+  --color-error: #FF3B30;
 
-  /* Precise 1px Borders & Edges */
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-medium: rgba(255, 255, 255, 0.12);
-  --border-hover: rgba(255, 255, 255, 0.22);
-  --highlight-top: rgba(255, 255, 255, 0.14);
+  /* Dark Theme Surfaces */
+  --color-bg-base: #0A0B0E; /* Deep Obsidian */
+  --color-surface: #14161F;
+  --color-surface-elevated: #1B1E29;
+  --color-border: rgba(255, 255, 255, 0.15); /* 0x28FFFFFF */
+  --color-separator: rgba(84, 84, 88, 0.24); /* 0x3D545458 */
 
-  /* Typography Hierarchy (Apple HIG) */
+  /* Text */
   --text-primary: #FFFFFF;
-  --text-secondary: #8D99AE;
-  --text-tertiary: #556172;
-  --text-inverted: #0A0D14;
+  --text-secondary: rgba(235, 235, 245, 0.60); /* 0x99EBEBF5 */
+  --text-tertiary: rgba(235, 235, 245, 0.30);  /* 0x4DEBEBF5 */
+  --text-inverted: #0A0B0E;
 
-  /* Apple System Colors */
-  --ios-blue: #007AFF;
-  --ios-green: #34C759;
-  --ios-red: #FF3B30;
-  --ios-orange: #FF9500;
-  --ios-purple: #AF52DE;
-  --ios-cyan: #32ADE6;
+  /* Fusion Liquid Glass */
+  --glass-tint: rgba(24, 27, 38, 0.40); /* 0x66181B26 */
+  --glass-border: rgba(255, 255, 255, 0.22); /* 0x38FFFFFF */
+  --glass-highlight-top: rgba(255, 255, 255, 0.25);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 
-  /* Separator */
-  --separator: rgba(255, 255, 255, 0.06);
+  /* Component specific */
+  --chip-bg: #2C2C2E;
+  --chip-text: #8E8E93;
 }

@@ -1,40 +1,38 @@
 /* ==========================================================================
-   Slate Porcelain Theme — Apple Industrial Precision (Light)
+   NetTrack Original Light Theme — Slate Porcelain
+   Direct 1:1 Port from NetTrack-original/lib/core/theme/app_colors.dart
    ========================================================================== */
 
 .theme-light {
-  --color-bg-base: #F4F6FA;
-  --color-bg-subtle: #E9EDF5;
-  --color-bg-gradient: radial-gradient(120% 70% at 50% -10%, #FFFFFF 0%, #F4F6FA 100%);
+  /* Brand */
+  --color-primary: #007AFF;
+  --color-secondary: #5856D6;
 
-  /* Apple System Materials */
-  --material-regular: rgba(255, 255, 255, 0.82);
-  --material-hover: rgba(255, 255, 255, 0.92);
-  --material-active: rgba(245, 247, 252, 0.98);
-  --material-elevated: rgba(255, 255, 255, 0.95);
-  --material-capsule: rgba(255, 255, 255, 0.88);
-  --material-sidebar: rgba(248, 250, 253, 0.85);
+  /* Status */
+  --color-success: #34C759;
+  --color-warning: #FF9500;
+  --color-error: #FF3B30;
 
-  /* Precise 1px Borders & Edges */
-  --border-subtle: rgba(0, 0, 0, 0.06);
-  --border-medium: rgba(0, 0, 0, 0.10);
-  --border-hover: rgba(0, 0, 0, 0.16);
-  --highlight-top: rgba(255, 255, 255, 0.95);
+  /* Light Theme Surfaces */
+  --color-bg-base: #E8EEF5; /* Slate Porcelain */
+  --color-surface: #FFFFFF;
+  --color-surface-elevated: #F2F5FA;
+  --color-border: rgba(0, 0, 0, 0.12); /* 0x1F000000 */
+  --color-separator: rgba(60, 60, 67, 0.18); /* 0x2E3C3C43 */
 
-  /* Typography Hierarchy (Apple HIG) */
-  --text-primary: #101828;
-  --text-secondary: #475467;
-  --text-tertiary: #98A2B3;
+  /* Text */
+  --text-primary: #1C1C1E;
+  --text-secondary: rgba(60, 60, 67, 0.60); /* 0x993C3C43 */
+  --text-tertiary: rgba(60, 60, 67, 0.30);  /* 0x4D3C3C43 */
   --text-inverted: #FFFFFF;
 
-  /* Apple System Colors */
-  --ios-blue: #007AFF;
-  --ios-green: #34C759;
-  --ios-red: #FF3B30;
-  --ios-orange: #FF9500;
-  --ios-purple: #AF52DE;
-  --ios-cyan: #32ADE6;
+  /* Fusion Liquid Glass */
+  --glass-tint: rgba(255, 255, 255, 0.90); /* 0xE6FFFFFF */
+  --glass-border: rgba(0, 0, 0, 0.12); /* 0x1F000000 */
+  --glass-highlight-top: rgba(255, 255, 255, 0.85);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 
-  /* Separator */
-  --separator: rgba(0, 0, 0, 0.06);
+  /* Component specific */
+  --chip-bg: #E5E5EA;
+  --chip-text: #6E6E73;
 }

@@ -1,50 +1,39 @@
 /* ==========================================================================
-   Slate Porcelain Theme — Apple Liquid Glass (Light)
+   Slate Porcelain Theme — Apple Industrial Precision (Light)
    ========================================================================== */
 
 .theme-light {
-  --color-bg-base: #eaf0f8;
-  --color-bg-gradient: radial-gradient(ellipse 100% 90% at 50% -20%, #ffffff 0%, #dfe7f2 100%);
+  --color-bg-base: #F4F6FA;
+  --color-bg-subtle: #E9EDF5;
+  --color-bg-gradient: radial-gradient(120% 70% at 50% -10%, #FFFFFF 0%, #F4F6FA 100%);
 
-  /* Glass Backgrounds */
-  --glass-bg: rgba(255, 255, 255, 0.65);
-  --glass-bg-hover: rgba(255, 255, 255, 0.82);
-  --glass-bg-active: rgba(240, 245, 252, 0.92);
-  --glass-elevated-bg: rgba(255, 255, 255, 0.82);
-  --glass-capsule-bg: rgba(255, 255, 255, 0.75);
-  --glass-dock-bg: rgba(255, 255, 255, 0.82);
+  /* Apple System Materials */
+  --material-regular: rgba(255, 255, 255, 0.82);
+  --material-hover: rgba(255, 255, 255, 0.92);
+  --material-active: rgba(245, 247, 252, 0.98);
+  --material-elevated: rgba(255, 255, 255, 0.95);
+  --material-capsule: rgba(255, 255, 255, 0.88);
+  --material-sidebar: rgba(248, 250, 253, 0.85);
 
-  /* Glass Borders & Edge Highlights */
-  --glass-border: rgba(255, 255, 255, 0.6);
-  --glass-border-top: #ffffff;
-  --glass-border-subtle: rgba(0, 0, 0, 0.04);
-  --glass-border-elevated: rgba(255, 255, 255, 0.8);
-  --glass-border-hover: rgba(255, 255, 255, 0.95);
+  /* Precise 1px Borders & Edges */
+  --border-subtle: rgba(0, 0, 0, 0.06);
+  --border-medium: rgba(0, 0, 0, 0.10);
+  --border-hover: rgba(0, 0, 0, 0.16);
+  --highlight-top: rgba(255, 255, 255, 0.95);
 
-  /* Specular Rim Highlights */
-  --glass-specular-top: #ffffff;
-  --glass-specular-rim: rgba(255, 255, 255, 0.85);
+  /* Typography Hierarchy (Apple HIG) */
+  --text-primary: #101828;
+  --text-secondary: #475467;
+  --text-tertiary: #98A2B3;
+  --text-inverted: #FFFFFF;
 
-  /* Shadows */
-  --glass-shadow: 0 10px 30px -4px rgba(15, 23, 42, 0.08);
-  --glass-shadow-elevated: 0 18px 44px -8px rgba(15, 23, 42, 0.14);
-
-  /* Typography */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-tertiary: #94a3b8;
-  --text-inverted: #ffffff;
-
-  /* Apple System Accents */
-  --accent-blue: #007AFF;
-  --accent-blue-glow: rgba(0, 122, 255, 0.25);
-  --accent-green: #34C759;
-  --accent-green-glow: rgba(52, 199, 89, 0.25);
-  --accent-red: #FF3B30;
-  --accent-red-glow: rgba(255, 59, 48, 0.25);
-  --accent-orange: #FF9500;
-  --accent-purple: #AF52DE;
-  --accent-cyan: #32ADE6;
+  /* Apple System Colors */
+  --ios-blue: #007AFF;
+  --ios-green: #34C759;
+  --ios-red: #FF3B30;
+  --ios-orange: #FF9500;
+  --ios-purple: #AF52DE;
+  --ios-cyan: #32ADE6;
 
   /* Separator */
   --separator: rgba(0, 0, 0, 0.06);

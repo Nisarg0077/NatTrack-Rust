@@ -1,131 +1,93 @@
 /* ==========================================================================
-   Apple Liquid Glass Tokens & Specular Lighting System
-   Inspired by iOS 26, macOS Tahoe, and Cupertino Human Interface Guidelines
+   Apple Human Interface Guidelines (HIG) System Materials & Tokens
+   Industrial Grade Precision — macOS Sequoia / iOS 18 / visionOS
    ========================================================================== */
 
 :root {
-  /* Continuous Squircle Radius Tokens */
-  --radius-xs: 8px;
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 20px;
-  --radius-xl: 24px;
-  --radius-2xl: 28px;
-  --radius-3xl: 32px;
+  /* Strict 4px/8px Geometric Radius Tokens */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-2xl: 26px;
+  --radius-3xl: 30px;
   --radius-capsule: 9999px;
 
-  /* Cupertino Spring Animations */
-  --spring-snappy: cubic-bezier(0.16, 1, 0.3, 1);
-  --spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1);
-  --spring-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+  /* Apple System Springs */
+  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
 
-  /* Transition Speeds */
-  --speed-fast: 150ms;
-  --speed-normal: 250ms;
-  --speed-slow: 400ms;
+  /* Animation Durations */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
 }
 
-/* Glass Base Layering with Directional Specular Sheen */
+/* --------------------------------------------------------------------------
+   Apple System Materials (Translucent Acrylic & Mica)
+   -------------------------------------------------------------------------- */
+
+/* Standard System Material (Cards, Inset Panels) */
 .glass-panel {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.03) 40%,
-    rgba(255, 255, 255, 0.07) 100%
-  ), var(--glass-bg);
-  backdrop-filter: blur(36px) saturate(220%);
-  -webkit-backdrop-filter: blur(36px) saturate(220%);
-  border: 1px solid var(--glass-border);
-  border-top-color: var(--glass-border-top);
+  background: var(--material-regular);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--border-subtle);
   box-shadow: 
-    var(--glass-shadow),
-    inset 0 1.5px 1px 0 var(--glass-specular-top),
-    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.35);
-  transition: all var(--speed-normal) var(--spring-snappy);
+    0 1px 2px rgba(0, 0, 0, 0.2),
+    0 8px 24px -4px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 0 var(--highlight-top);
+  transition: border-color var(--dur-base) var(--ease-snappy),
+              background var(--dur-base) var(--ease-snappy),
+              transform var(--dur-base) var(--ease-snappy);
 }
 
+/* Elevated Material (Modals, Overlays, Floating Heads) */
 .glass-panel-elevated {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0.05) 45%,
-    rgba(255, 255, 255, 0.1) 100%
-  ), var(--glass-elevated-bg);
-  backdrop-filter: blur(48px) saturate(250%);
-  -webkit-backdrop-filter: blur(48px) saturate(250%);
-  border: 1px solid var(--glass-border-elevated);
-  border-top-color: #ffffff;
+  background: var(--material-elevated);
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid var(--border-medium);
   box-shadow: 
-    var(--glass-shadow-elevated),
-    inset 0 2px 1.5px 0 #ffffff,
-    inset 0 -1.5px 2px 0 rgba(0, 0, 0, 0.45);
+    0 16px 40px -8px rgba(0, 0, 0, 0.5),
+    0 0 0 1px var(--border-subtle),
+    inset 0 1px 0 0 var(--highlight-top);
 }
 
-/* Floating Capsule Bar (from ref_android.png) */
+/* Apple Floating Navigation Capsule (Mobile Dock, Segmented Rails) */
 .glass-capsule {
   border-radius: var(--radius-capsule);
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.07) 50%,
-    rgba(255, 255, 255, 0.12) 100%
-  ), var(--glass-capsule-bg);
-  backdrop-filter: blur(44px) saturate(240%);
-  -webkit-backdrop-filter: blur(44px) saturate(240%);
-  border: 1px solid var(--glass-border);
-  border-top-color: #ffffff;
+  background: var(--material-capsule);
+  backdrop-filter: blur(32px) saturate(190%);
+  -webkit-backdrop-filter: blur(32px) saturate(190%);
+  border: 1px solid var(--border-medium);
   box-shadow: 
-    0 18px 50px -6px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(255, 255, 255, 0.15),
-    inset 0 2px 1.5px 0 rgba(255, 255, 255, 0.75),
-    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.4);
+    0 12px 32px -4px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.2),
+    inset 0 1px 0 0 var(--highlight-top);
 }
 
-/* Interactive Glass States */
+/* Interactive Card States (Clean tactile feedback without messy glows) */
 .glass-interactive {
-  position: relative;
-  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
 }
 
 .glass-interactive:hover {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.2) 0%,
-    rgba(255, 255, 255, 0.08) 100%
-  ), var(--glass-bg-hover);
-  border-color: var(--glass-border-hover);
-  border-top-color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 
-    var(--glass-shadow-elevated),
-    inset 0 2px 1.5px 0 #ffffff,
-    inset 0 -1px 2px 0 rgba(0, 0, 0, 0.4);
+  background: var(--material-hover);
+  border-color: var(--border-hover);
+  transform: translateY(-1px);
 }
 
 .glass-interactive:active {
-  transform: translateY(1px) scale(0.985);
-  background: var(--glass-bg-active);
+  transform: translateY(0.5px) scale(0.992);
+  background: var(--material-active);
 }
 
-/* Specular Rim Shimmer */
-.specular-rim {
-  position: relative;
-}
-
-.specular-rim::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 3%;
-  right: 3%;
-  height: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.7) 30%,
-    rgba(255, 255, 255, 0.7) 70%,
-    transparent 100%
-  );
-  pointer-events: none;
-  z-index: 10;
+/* High-Precision Numbers (Tabular figures prevent jitter) */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }

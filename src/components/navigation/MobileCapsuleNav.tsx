@@ -19,31 +19,30 @@ export const MobileCapsuleNav: React.FC<MobileCapsuleNavProps> = ({
   currentDownloadBps = 0,
 }) => {
   const tabs: { id: NavTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'overview', label: 'Overview', icon: <LayoutGrid size={20} /> },
-    { id: 'apps', label: 'Apps', icon: <Layers size={20} /> },
-    { id: 'analytics', label: 'Analytics', icon: <Activity size={20} /> },
-    { id: 'export', label: 'Export', icon: <Download size={20} /> },
-    { id: 'settings', label: 'Settings', icon: <Settings size={20} /> },
+    { id: 'overview', label: 'Overview', icon: <LayoutGrid size={18} /> },
+    { id: 'apps', label: 'Apps', icon: <Layers size={18} /> },
+    { id: 'analytics', label: 'Analytics', icon: <Activity size={18} /> },
+    { id: 'export', label: 'Export', icon: <Download size={18} /> },
+    { id: 'settings', label: 'Settings', icon: <Settings size={18} /> },
   ];
 
   const speed = formatBitsPerSec(currentDownloadBps);
 
   return (
-    <div className="fixed bottom-6 left-0 right-0 z-40 flex flex-col items-center pointer-events-none md:hidden px-4">
-      {/* 1. Floating Telemetry Mini-Bar (from ref_android.png) */}
+    <div className="fixed bottom-5 left-0 right-0 z-40 flex flex-col items-center pointer-events-none md:hidden px-4">
+      {/* 1. Telemetry Mini-Pill (from ref_android.png) */}
       {currentDownloadBps > 0 && (
-        <div className="pointer-events-auto mb-2.5 glass-capsule px-4 py-1.5 flex items-center gap-2.5 shadow-glass-elevated border border-white/20 animate-in slide-in-from-bottom-2 fade-in">
-          <div className="w-2.5 h-2.5 rounded-full bg-ios-blue animate-ping" />
-          <span className="text-[11px] font-bold text-text-primary tracking-tight">
-            Live Stream: <span className="text-ios-blue ml-1">{speed.value} {speed.unit}</span>
-          </span>
+        <div className="pointer-events-auto mb-2 glass-capsule px-3.5 py-1 flex items-center gap-2 border border-white/15 text-[10px] font-mono tabular-nums shadow-sm animate-in slide-in-from-bottom-2 fade-in">
+          <span className="w-1.5 h-1.5 rounded-full bg-ios-blue animate-pulse" />
+          <span className="text-text-secondary">Live</span>
+          <span className="font-bold text-text-primary">{speed.value} {speed.unit}</span>
         </div>
       )}
 
-      {/* 2. Main Floating Capsule Navigation Island + Circular Search Glass Sphere (exact match to ref_android.png) */}
-      <div className="flex items-center gap-3 pointer-events-auto">
+      {/* 2. Apple Floating Capsule Dock + Circular Search Sphere */}
+      <div className="flex items-center gap-2 pointer-events-auto">
         <nav
-          className="glass-capsule flex items-center p-2 shadow-glass-elevated border border-white/25 dark:border-white/20"
+          className="glass-capsule flex items-center p-1 border border-white/15 dark:border-white/10"
           role="navigation"
           aria-label="Mobile Navigation"
         >
@@ -54,29 +53,26 @@ export const MobileCapsuleNav: React.FC<MobileCapsuleNavProps> = ({
                 key={tab.id}
                 onClick={() => onSelectTab(tab.id)}
                 className={clsx(
-                  'relative flex items-center justify-center p-3 rounded-capsule transition-all duration-300 outline-none active:scale-90',
+                  'relative flex items-center justify-center p-2.5 rounded-capsule transition-all duration-200 outline-none active:scale-95',
                   isActive
-                    ? 'bg-gradient-to-b from-white/30 to-white/10 dark:from-white/25 dark:to-white/5 text-white shadow-glass-elevated border border-white/35 scale-105'
-                    : 'text-text-secondary hover:text-text-primary hover:bg-white/10'
+                    ? 'bg-white/20 dark:bg-white/15 text-white border border-white/20 shadow-sm'
+                    : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
                 )}
                 aria-label={tab.label}
               >
                 {tab.icon}
-                {isActive && (
-                  <span className="absolute -bottom-1 w-1 h-1 rounded-full bg-white shadow-sm" />
-                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Circular Glass Search Pill (exact match to circular glass sphere in ref_android.png) */}
+        {/* Circular Glass Search Orb */}
         <button
           onClick={onSearchClick}
-          className="w-13 h-13 p-3.5 rounded-full glass-capsule flex items-center justify-center text-text-primary hover:text-white border border-white/25 dark:border-white/20 shadow-glass-elevated active:scale-90 transition-all"
+          className="w-11 h-11 rounded-full glass-capsule flex items-center justify-center text-text-secondary hover:text-text-primary border border-white/15 dark:border-white/10 active:scale-95 transition-all shadow-sm"
           aria-label="Search Applications"
         >
-          <Search size={20} />
+          <Search size={17} />
         </button>
       </div>
     </div>

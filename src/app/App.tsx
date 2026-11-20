@@ -10,7 +10,7 @@ import { AnalyticsView } from '../features/analytics/AnalyticsView';
 import { ExportView } from '../features/export/ExportView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { GlassToast, type ToastMessage } from '../components/glass';
-import { LiquidGlassBackground } from '../components/glass/LiquidGlassBackground';
+import { ProductionBackground } from '../components/common/ProductionBackground';
 import type {
   DashboardPayload,
   AppUsage,
@@ -32,6 +32,8 @@ export default function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [rxHistory, setRxHistory] = useState<number[]>([]);
+  const [txHistory, setTxHistory] = useState<number[]>([]);
   const [settings, setSettings] = useState<TelemetrySettings>({
     polling_interval_secs: 60,
     start_at_boot: false,
@@ -80,6 +82,8 @@ export default function App() {
       try {
         const speed = await TauriClient.getRealtime();
         setDashboard((prev) => (prev ? { ...prev, speed } : prev));
+        setRxHistory((prev) => [...prev.slice(-20), speed.current_rx_bps]);
+        setTxHistory((prev) => [...prev.slice(-20), speed.current_tx_bps]);
       } catch {
         // Silently skip transient polling drops
       }
@@ -179,8 +183,8 @@ export default function App() {
 
   return (
     <div className="relative flex h-screen w-screen overflow-hidden bg-bg-base text-text-primary select-none">
-      {/* 0. Ambient Fluid Aurora Mesh & Liquid Ripples Background */}
-      <LiquidGlassBackground />
+      {/* 0. Apple Studio Dark Ambient Lighting */}
+      <ProductionBackground />
 
       {/* 1. Desktop macOS Tahoe Sidebar (Hidden on Mobile) */}
       <DesktopSidebar
@@ -215,6 +219,8 @@ export default function App() {
                 onViewAllApps={() => setCurrentTab('apps')}
                 filter={filter}
                 onFilterChange={handleFilterChange}
+                rxHistory={rxHistory}
+                txHistory={txHistory}
               />
             )}
             {currentTab === 'apps' && <AppsView apps={apps} onSelectApp={setSelectedApp} />}

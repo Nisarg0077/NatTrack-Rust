@@ -24,6 +24,21 @@ pub fn update_settings(
     settings: TelemetrySettings,
     service: State<'_, TelemetryService>,
 ) -> AppResult<bool> {
+    #[cfg(target_os = "windows")]
+    {
+        if settings.start_at_boot {
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(exe_str) = exe.to_str() {
+                    if let Err(e) = nettrack_core::startup::DesktopStartup::enable(exe_str) {
+                        log::warn!("Failed to enable Windows startup: {}", e);
+                    }
+                }
+            }
+        } else if let Err(e) = nettrack_core::startup::DesktopStartup::disable() {
+            log::warn!("Failed to disable Windows startup: {}", e);
+        }
+    }
+
     service.update_settings(settings)?;
     Ok(true)
 }

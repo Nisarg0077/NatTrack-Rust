@@ -2,6 +2,7 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
 use crate::errors::{AppError, AppResult};
+use crate::services::TelemetryService;
 
 /// Apply native Windows 11 Mica (or Windows 10 Acrylic fallback) DWM backdrop blur
 #[cfg(target_os = "windows")]
@@ -76,18 +77,31 @@ pub fn setup_desktop_integration<R: Runtime>(app: &AppHandle<R>) -> AppResult<()
 
     // 2. Configure Desktop Window & Native DWM Vibrancy
     if let Some(main_window) = app.get_webview_window("main") {
+        let is_dark = app
+            .try_state::<TelemetryService>()
+            .map(|s| s.get_settings().theme != "light")
+            .unwrap_or(true);
+
         #[cfg(target_os = "windows")]
-        apply_native_vibrancy(&main_window, true);
+        apply_native_vibrancy(&main_window, is_dark);
 
         let _ = main_window.center();
         let _ = main_window.set_focus();
 
-        // Intercept close button -> minimize to system tray instead of exiting
+        // Intercept close button: minimize to tray if enabled in settings, otherwise exit
         let win_clone = main_window.clone();
+        let app_handle = app.clone();
         main_window.on_window_event(move |event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                api.prevent_close();
-                let _ = win_clone.hide();
+                let should_minimize = app_handle
+                    .try_state::<TelemetryService>()
+                    .map(|s| s.get_settings().minimize_to_tray)
+                    .unwrap_or(true);
+
+                if should_minimize {
+                    api.prevent_close();
+                    let _ = win_clone.hide();
+                }
             }
         });
     }

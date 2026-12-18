@@ -87,14 +87,22 @@ jobs:
       - name: Cache Cargo dependencies
         uses: Swatinem/rust-cache@v2
 
-      - name: Build Tauri Android APK (arm64)
-        run: npx tauri android build --debug --apk --target aarch64
+      - name: Build Tauri Android Release APK (arm64)
+        run: npx tauri android build --apk --target aarch64
+
+      - name: Sign Release APK for direct installation
+        run: |
+          APK_DIR="src-tauri/gen/android/app/build/outputs/apk/universal/release"
+          UNSIGNED_APK=$(ls "$APK_DIR"/*-unsigned.apk | head -n 1)
+          SIGNED_APK="$APK_DIR/NetTrack-android-arm64-release.apk"
+          keytool -genkey -v -keystore /tmp/release.keystore -storepass android -alias nettrack -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NetTrack,O=NetTrack,C=US"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" "$UNSIGNED_APK"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/NetTrack-android-arm64-release.apk
 
   publish-release:
     name: Publish GitHub Release
@@ -113,5 +121,6 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || github.event.inputs.tag }}
           generate_release_notes: true
           files: |
-            release-assets/windows-installers/*
-            release-assets/android-apk/*
+            release-assets/windows-installers/**/*.msi
+            release-assets/windows-installers/**/*.exe
+            release-assets/android-apk/**/*.apk

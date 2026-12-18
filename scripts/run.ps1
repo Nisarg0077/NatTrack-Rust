@@ -96,14 +96,14 @@ elseif ($Platform -eq "Android") {
     Write-Host "[v] Found active Android device: $devices" -ForegroundColor Green
 
     # Automatically set ADB port reversal for Tauri dev server (port 1430)
-    # Bypasses Windows Firewall and Wi-Fi router isolation over USB
+    # Bypasses Windows Firewall and Cloudflare WARP/VPN network isolation over USB
     Write-Host "[*] Forwarding development server port (1430) via ADB reverse..." -ForegroundColor Gray
     & $adb reverse tcp:1430 tcp:1430 2>$null
 
     Write-Host "[*] Launching NetTrack on Android device via Tauri..." -ForegroundColor Cyan
     if ($Release) {
-        npx tauri android dev --release
+        npx tauri android dev --release --host 127.0.0.1
     } else {
-        npx tauri android dev
+        npx tauri android dev --host 127.0.0.1
     }
 }

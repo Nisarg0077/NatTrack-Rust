@@ -1,0 +1,212 @@
+import React from 'react';
+import { clsx } from 'clsx';
+
+/* -------------------------------------------------------------------------- */
+/* WinUI 3 Card (Modern Windows Photos Rounded Acrylic Card)                  */
+/* -------------------------------------------------------------------------- */
+export interface WinUICardProps extends React.HTMLAttributes<HTMLDivElement> {
+  title?: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+  interactive?: boolean;
+}
+
+export const WinUICard: React.FC<WinUICardProps> = ({
+  title,
+  subtitle,
+  action,
+  interactive = false,
+  className,
+  children,
+  ...props
+}) => (
+  <div
+    className={clsx(
+      interactive ? 'winui-card-interactive cursor-pointer' : 'winui-card',
+      'p-4',
+      className
+    )}
+    {...props}
+  >
+    {(title || subtitle || action) && (
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div>
+          {title && (
+            <h3 className="text-[14px] font-semibold leading-5 text-[var(--win-text-primary)]">
+              {title}
+            </h3>
+          )}
+          {subtitle && (
+            <p className="text-[12px] leading-4 text-[var(--win-text-secondary)] mt-0.5">
+              {subtitle}
+            </p>
+          )}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+    )}
+    {children}
+  </div>
+);
+
+/* -------------------------------------------------------------------------- */
+/* WinUI 3 Pill / Rounded Button (Windows Photos Style)                       */
+/* -------------------------------------------------------------------------- */
+export interface WinUIButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: 'standard' | 'accent' | 'subtle';
+  icon?: React.ReactNode;
+}
+
+export const WinUIButton: React.FC<WinUIButtonProps> = ({
+  variant = 'standard',
+  icon,
+  children,
+  className,
+  disabled,
+  ...props
+}) => {
+  const variantStyles: Record<string, string> = {
+    accent:
+      'bg-[var(--win-accent)] hover:bg-[var(--win-accent-hover)] active:bg-[var(--win-accent-pressed)] text-[var(--win-on-accent)] border border-transparent font-semibold',
+    standard:
+      'bg-[var(--win-subtle)] hover:bg-[var(--win-subtle-hover)] active:bg-[var(--win-subtle-pressed)] text-[var(--win-text-primary)] border border-[var(--win-stroke)]',
+    subtle:
+      'bg-transparent hover:bg-[var(--win-subtle)] active:bg-[var(--win-subtle-pressed)] text-[var(--win-text-primary)] border border-transparent',
+  };
+
+  return (
+    <button
+      disabled={disabled}
+      className={clsx(
+        'inline-flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-full text-[13px] leading-5 transition-all duration-120 select-none outline-none focus-visible:ring-2 focus-visible:ring-[var(--win-accent)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer active:scale-[0.97]',
+        variantStyles[variant],
+        className
+      )}
+      {...props}
+    >
+      {icon && <span className="shrink-0 flex items-center">{icon}</span>}
+      {children}
+    </button>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* WinUI 3 Rounded Pill Segmented Bar (Windows Photos Style)                  */
+/* -------------------------------------------------------------------------- */
+export interface WinUISegmentOption<T extends string> {
+  value: T;
+  label: string;
+  icon?: React.ReactNode;
+}
+
+export function WinUISegmented<T extends string>({
+  options,
+  value,
+  onChange,
+  className,
+}: {
+  options: WinUISegmentOption<T>[];
+  value: T;
+  onChange: (val: T) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={clsx(
+        'inline-flex items-center p-1 rounded-full bg-[var(--win-layer)] border border-[var(--win-stroke)]',
+        className
+      )}
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            onClick={() => onChange(opt.value)}
+            className={clsx(
+              'relative inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[12px] font-medium transition-all duration-150 cursor-pointer select-none',
+              active
+                ? 'bg-[var(--win-card-secondary)] text-[var(--win-text-primary)] shadow-sm border border-[var(--win-stroke)] font-semibold'
+                : 'text-[var(--win-text-secondary)] hover:text-[var(--win-text-primary)] hover:bg-[var(--win-subtle)] border border-transparent'
+            )}
+          >
+            {opt.icon}
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* WinUI 3 ToggleSwitch                                                       */
+/* -------------------------------------------------------------------------- */
+export const WinUIToggleSwitch: React.FC<{
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: string;
+  description?: string;
+}> = ({ checked, onChange, label, description }) => (
+  <div className="flex items-center justify-between gap-4 py-1">
+    {(label || description) && (
+      <div className="min-w-0">
+        {label && (
+          <div className="text-[13px] font-medium text-[var(--win-text-primary)]">{label}</div>
+        )}
+        {description && (
+          <div className="text-[12px] text-[var(--win-text-secondary)] mt-0.5">{description}</div>
+        )}
+      </div>
+    )}
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={clsx(
+        'relative inline-flex items-center w-10 h-5 rounded-full transition-colors duration-150 shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[var(--win-accent)]',
+        checked
+          ? 'bg-[var(--win-accent)] border border-transparent'
+          : 'bg-transparent border border-[var(--win-text-secondary)] hover:bg-[var(--win-subtle)]'
+      )}
+    >
+      <span
+        className={clsx(
+          'inline-block w-3 h-3 rounded-full transition-transform duration-150',
+          checked
+            ? 'translate-x-[22px] bg-[var(--win-on-accent)]'
+            : 'translate-x-[3px] bg-[var(--win-text-secondary)]'
+        )}
+      />
+    </button>
+  </div>
+);
+
+/* -------------------------------------------------------------------------- */
+/* WinUI 3 ProgressBar                                                        */
+/* -------------------------------------------------------------------------- */
+export const WinUIProgressBar: React.FC<{
+  value: number;
+  tone?: 'accent' | 'warning' | 'critical' | 'success';
+}> = ({ value, tone = 'accent' }) => {
+  const clamped = Math.max(0, Math.min(100, value));
+  const barColor =
+    tone === 'critical'
+      ? 'var(--win-critical)'
+      : tone === 'warning'
+        ? 'var(--win-warning)'
+        : tone === 'success'
+          ? 'var(--win-success)'
+          : 'var(--win-accent)';
+
+  return (
+    <div className="w-full h-2 rounded-full bg-[var(--win-subtle-hover)] overflow-hidden">
+      <div
+        className="h-full rounded-full transition-all duration-300"
+        style={{ width: `${clamped}%`, backgroundColor: barColor }}
+      />
+    </div>
+  );
+};

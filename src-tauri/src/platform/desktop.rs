@@ -3,6 +3,19 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Runtime};
 use crate::errors::{AppError, AppResult};
 
+/// Apply native Windows 11 Mica (or Windows 10 Acrylic fallback) DWM backdrop blur
+#[cfg(target_os = "windows")]
+pub fn apply_native_vibrancy<R: Runtime>(window: &tauri::WebviewWindow<R>, is_dark: bool) {
+    if window_vibrancy::apply_mica(window, Some(is_dark)).is_err() {
+        let tint = if is_dark {
+            Some((24, 24, 28, 175))
+        } else {
+            Some((245, 245, 248, 185))
+        };
+        let _ = window_vibrancy::apply_acrylic(window, tint);
+    }
+}
+
 /// Configure system tray and desktop window lifecycle behaviors
 pub fn setup_desktop_integration<R: Runtime>(app: &AppHandle<R>) -> AppResult<()> {
     // 1. Setup System Tray
@@ -18,7 +31,7 @@ pub fn setup_desktop_integration<R: Runtime>(app: &AppHandle<R>) -> AppResult<()
     let mut tray_builder = TrayIconBuilder::new()
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .tooltip("NetTrack — Apple Liquid Glass Telemetry")
+        .tooltip("NetTrack — Network Telemetry")
         .on_menu_event(|app, event| match event.id.as_ref() {
             "show" => {
                 if let Some(w) = app.get_webview_window("main") {
@@ -61,8 +74,11 @@ pub fn setup_desktop_integration<R: Runtime>(app: &AppHandle<R>) -> AppResult<()
         .build(app)
         .map_err(|e| AppError::Platform(e.to_string()))?;
 
-    // 2. Configure Desktop Window
+    // 2. Configure Desktop Window & Native DWM Vibrancy
     if let Some(main_window) = app.get_webview_window("main") {
+        #[cfg(target_os = "windows")]
+        apply_native_vibrancy(&main_window, true);
+
         let _ = main_window.center();
         let _ = main_window.set_focus();
 

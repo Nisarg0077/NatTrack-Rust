@@ -10,6 +10,8 @@ export default defineConfig({
     },
   },
   clearScreen: false,
+  // Use relative paths so Tauri's custom protocol (tauri://localhost) can resolve assets
+  base: './',
   server: {
     port: 1430,
     strictPort: true,

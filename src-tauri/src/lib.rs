@@ -40,6 +40,7 @@ pub fn run() {
             // Settings & System Info Commands
             commands::get_settings,
             commands::update_settings,
+            commands::set_window_theme,
             commands::get_system_info,
         ])
         .setup(move |app| {

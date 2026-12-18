@@ -1,31 +1,49 @@
-# Rust Build Artifacts
+# Rust & Tauri Build Artifacts
 /target/
+/src-tauri/target/
 /dist/
 /.nettrack_data/
+/exports/
 *.pdb
 **/*.rs.bk
+*.exe
+*.dll
+*.so
+*.apk
+*.aab
 
 # Node & Package Managers
 node_modules/
 package-lock.json
 
-# Android Studio & Gradle
+# Android Studio, Gradle & Generated Tauri Android Assets
 .gradle/
 build/
 local.properties
 .idea/
 *.iml
 src-tauri/gen/android/.gradle/
-src-tauri/gen/android/app/build/
+src-tauri/gen/android/.kotlin/
 src-tauri/gen/android/.tauri/
-src-tauri/gen/android/local.properties
 src-tauri/gen/android/build/
+src-tauri/gen/android/local.properties
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/app/src/main/jniLibs/
+src-tauri/gen/android/app/src/main/assets/
 
-# Reference repository
+# Reference Repository
 /NetTrack-original/
 
-# Temporary & Test Files
+# Environment, IDE & OS Files
+.env
+.env.*
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Temporary, Log & Screenshot Files
 *.tmp
 *.log
+android_*.png
 nettrack_*.png
 test_device_*.png

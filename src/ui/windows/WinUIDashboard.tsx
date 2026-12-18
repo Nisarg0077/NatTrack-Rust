@@ -1,0 +1,226 @@
+import React from 'react';
+import {
+  ArrowDownCircle,
+  ArrowUpCircle,
+  PieChart,
+  Activity,
+  AlertTriangle,
+  ShieldAlert,
+  Calendar,
+} from 'lucide-react';
+import { WinUICard, WinUIButton, WinUIProgressBar } from './WinUIComponents';
+import { AnimatedCounter } from '../../components/common/AnimatedCounter';
+import { UsageAreaChart } from '../../components/common/UsageAreaChart';
+import { formatBitsPerSec, formatBytes } from '../../utils/formatters';
+import type { DashboardPayload, AppUsage, DateRangeFilter } from '../../types/telemetry';
+
+export interface WinUIDashboardProps {
+  data: DashboardPayload | null;
+  filter: DateRangeFilter;
+  onSelectApp: (app: AppUsage) => void;
+  onViewAllApps: () => void;
+  monthlyLimitMb?: number | null;
+  alertThresholdPercent?: number | null;
+}
+
+export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
+  data,
+  filter,
+  onSelectApp,
+  onViewAllApps,
+  monthlyLimitMb = 51200,
+  alertThresholdPercent = 85,
+}) => {
+  const isToday = filter === 'today';
+  const rxSpeed = formatBitsPerSec(data?.speed.current_rx_bps ?? 0);
+  const txSpeed = formatBitsPerSec(data?.speed.current_tx_bps ?? 0);
+
+  const totalBytes = data?.daily_summary.total_combined_bytes ?? 0;
+  const rxBytes = data?.daily_summary.total_rx_bytes ?? 0;
+  const txBytes = data?.daily_summary.total_tx_bytes ?? 0;
+  const peakHour = data?.daily_summary.peak_hour ?? 0;
+  const activeAppsCount = data?.top_apps.length ?? 0;
+  const topApps = data?.top_apps.slice(0, 5) ?? [];
+  const activeInterface = data?.active_interface || 'Ethernet / Wi-Fi';
+
+  const monthlyLimitBytes = (monthlyLimitMb ?? 51200) * 1024 * 1024;
+  const quotaPercent = monthlyLimitBytes > 0 ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
+  const isNearQuota = quotaPercent >= (alertThresholdPercent ?? 85);
+  const isOverQuota = quotaPercent >= 100;
+
+  const now = new Date();
+  const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysRemaining = Math.max(1, lastDayOfMonth - now.getDate());
+
+  const kpiCards = [
+    {
+      label: isToday ? 'Live Download Rate' : 'Total Downloaded',
+      value: isToday ? `${rxSpeed.value} ${rxSpeed.unit}` : formatBytes(rxBytes),
+      numeric: isToday ? data?.speed.current_rx_bps ?? 0 : rxBytes,
+      icon: <ArrowDownCircle size={16} style={{ color: 'var(--win-accent)' }} />,
+    },
+    {
+      label: isToday ? 'Live Upload Rate' : 'Total Uploaded',
+      value: isToday ? `${txSpeed.value} ${txSpeed.unit}` : formatBytes(txBytes),
+      numeric: isToday ? data?.speed.current_tx_bps ?? 0 : txBytes,
+      icon: <ArrowUpCircle size={16} style={{ color: '#9D85FF' }} />,
+    },
+    {
+      label: `↓ ${formatBytes(rxBytes)}  •  ↑ ${formatBytes(txBytes)}`,
+      value: formatBytes(totalBytes),
+      numeric: totalBytes,
+      icon: <PieChart size={16} style={{ color: 'var(--win-success)' }} />,
+    },
+    {
+      label: `${activeAppsCount} Active Apps • Peak ${peakHour.toString().padStart(2, '0')}:00`,
+      value: activeInterface,
+      numeric: null,
+      icon: <Activity size={16} style={{ color: 'var(--win-warning)' }} />,
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Top KPI Ribbon */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {kpiCards.map((kpi, idx) => (
+          <WinUICard key={idx} interactive className="flex flex-col justify-between">
+            <div className="flex items-center gap-2 mb-2">
+              {kpi.icon}
+              <span className="text-[12px] text-[var(--win-text-secondary)] truncate">
+                {kpi.label}
+              </span>
+            </div>
+            <div className="text-[20px] font-semibold tracking-tight text-[var(--win-text-primary)] truncate tabular-nums">
+              {kpi.numeric !== null ? (
+                <AnimatedCounter value={kpi.numeric} formatter={() => kpi.value} />
+              ) : (
+                kpi.value
+              )}
+            </div>
+          </WinUICard>
+        ))}
+      </div>
+
+      {/* 2. Monthly Data Quota Card */}
+      <WinUICard>
+        <div className="flex items-center justify-between gap-3 mb-2.5">
+          <div className="flex items-center gap-2.5">
+            {isOverQuota ? (
+              <ShieldAlert size={16} style={{ color: 'var(--win-critical)' }} />
+            ) : isNearQuota ? (
+              <AlertTriangle size={16} style={{ color: 'var(--win-warning)' }} />
+            ) : (
+              <Calendar size={16} style={{ color: 'var(--win-accent)' }} />
+            )}
+            <div>
+              <span className="text-[13px] font-semibold text-[var(--win-text-primary)]">
+                Monthly Data Quota
+              </span>
+              <span className="text-[12px] text-[var(--win-text-secondary)] ml-2">
+                {isOverQuota
+                  ? 'Quota exceeded'
+                  : isNearQuota
+                    ? `Approaching ${alertThresholdPercent}% warning threshold`
+                    : `${daysRemaining} days remaining in cycle`}
+              </span>
+            </div>
+          </div>
+
+          <div className="text-[12px] font-mono text-[var(--win-text-secondary)] tabular-nums">
+            <strong className="text-[var(--win-text-primary)]">{formatBytes(totalBytes)}</strong> /{' '}
+            {formatBytes(monthlyLimitBytes)} ({quotaPercent.toFixed(1)}%)
+          </div>
+        </div>
+
+        <WinUIProgressBar
+          value={quotaPercent}
+          tone={isOverQuota ? 'critical' : isNearQuota ? 'warning' : 'accent'}
+        />
+      </WinUICard>
+
+      {/* 3. Main 2-Pane Split: Usage Trends + Top Applications */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <WinUICard
+          className="lg:col-span-7"
+          title="Bandwidth Trends"
+          subtitle="Hourly network traffic distribution"
+        >
+          <UsageAreaChart
+            dataPoints={data?.daily_summary.hourly_distribution ?? []}
+            accentColor="var(--win-accent)"
+            gradientId="winuiAreaGrad"
+            height={210}
+          />
+        </WinUICard>
+
+        <WinUICard
+          className="lg:col-span-5 flex flex-col"
+          title="Top Applications"
+          subtitle="Highest bandwidth consumers"
+          action={
+            <WinUIButton variant="subtle" onClick={onViewAllApps} className="text-[12px] py-1 px-2.5">
+              View All →
+            </WinUIButton>
+          }
+        >
+          <div className="divide-y divide-[var(--win-stroke)] -mx-4 px-4 overflow-y-auto max-h-[240px]">
+            {topApps.length > 0 ? (
+              topApps.map((app) => {
+                const appTotal = app.rx_bytes + app.tx_bytes;
+                const pct = totalBytes > 0 ? Math.min(100, (appTotal / totalBytes) * 100) : 0;
+                return (
+                  <button
+                    key={app.package_name}
+                    type="button"
+                    onClick={() => onSelectApp(app)}
+                    className="w-full text-left py-2.5 px-2 -mx-2 rounded-[4px] hover:bg-[var(--win-subtle)] transition-colors cursor-pointer block"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] flex items-center justify-center text-[12px] font-semibold shrink-0 overflow-hidden">
+                          {app.icon_base64 ? (
+                            <img
+                              src={`data:image/png;base64,${app.icon_base64}`}
+                              alt={app.app_name}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span style={{ color: 'var(--win-accent)' }}>
+                              {app.app_name.charAt(0).toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[13px] font-medium text-[var(--win-text-primary)] truncate">
+                            {app.app_name}
+                          </div>
+                          <div className="text-[11px] text-[var(--win-text-tertiary)] truncate">
+                            {pct.toFixed(1)}% of total
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 tabular-nums">
+                        <div className="text-[12px] font-semibold text-[var(--win-text-primary)]">
+                          {formatBytes(appTotal)}
+                        </div>
+                        <div className="text-[11px] text-[var(--win-text-tertiary)]">
+                          ↓ {formatBytes(app.rx_bytes)} • ↑ {formatBytes(app.tx_bytes)}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="py-10 text-center text-[12px] text-[var(--win-text-secondary)]">
+                No network activity recorded for this timeframe.
+              </div>
+            )}
+          </div>
+        </WinUICard>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,114 @@
+/* ==========================================================================
+   Google Material 3 Expressive Design System (Android)
+   Tonal Surface Roles, Expressive Shapes & Emphasized Spring Motion
+   ========================================================================== */
+
+:root.ui-android.theme-dark,
+:root.ui-android {
+  --m3-surface: #111318;
+  --m3-surface-container-lowest: #0C0E13;
+  --m3-surface-container-low: #191C22;
+  --m3-surface-container: #1E2026;
+  --m3-surface-container-high: #282B31;
+  --m3-surface-container-highest: #33353C;
+
+  --m3-primary: #A8C7FA;
+  --m3-on-primary: #062E6F;
+  --m3-primary-container: #1F437E;
+  --m3-on-primary-container: #D3E3FD;
+
+  --m3-secondary: #BEC6DC;
+  --m3-secondary-container: #3B4858;
+  --m3-on-secondary-container: #DAE2F9;
+
+  --m3-tertiary: #E0B8F5;
+  --m3-tertiary-container: #583B6A;
+  --m3-on-tertiary-container: #F5D9FF;
+
+  --m3-on-surface: #E2E2E9;
+  --m3-on-surface-variant: #C4C6D0;
+  --m3-outline: #8E9099;
+  --m3-outline-variant: #44474F;
+
+  --m3-success: #78DC77;
+  --m3-warning: #FFD27D;
+  --m3-error: #FFB4AB;
+  --m3-error-container: #93000A;
+
+  --surface-card: #191C22;
+  --surface-subtle: #282B31;
+}
+
+:root.ui-android.theme-light {
+  --m3-surface: #F9F9FF;
+  --m3-surface-container-lowest: #FFFFFF;
+  --m3-surface-container-low: #F2F3FA;
+  --m3-surface-container: #ECEDF4;
+  --m3-surface-container-high: #E6E8EE;
+  --m3-surface-container-highest: #E0E2E9;
+
+  --m3-primary: #0B57D0;
+  --m3-on-primary: #FFFFFF;
+  --m3-primary-container: #D3E3FD;
+  --m3-on-primary-container: #041E49;
+
+  --m3-secondary: #565E71;
+  --m3-secondary-container: #DAE2F9;
+  --m3-on-secondary-container: #131C2B;
+
+  --m3-tertiary: #715573;
+  --m3-tertiary-container: #FBD7FC;
+  --m3-on-tertiary-container: #29132D;
+
+  --m3-on-surface: #1A1C20;
+  --m3-on-surface-variant: #44474F;
+  --m3-outline: #74777F;
+  --m3-outline-variant: #C4C6D0;
+
+  --m3-success: #146C2E;
+  --m3-warning: #8C5000;
+  --m3-error: #BA1A1A;
+  --m3-error-container: #FFDAD6;
+
+  --surface-card: #F2F3FA;
+  --surface-subtle: #E6E8EE;
+}
+
+.m3-root {
+  font-family: "Roboto", "Google Sans", system-ui, -apple-system, sans-serif;
+  background-color: var(--m3-surface);
+  color: var(--m3-on-surface);
+}
+
+/* Expressive Emphasized Spring Motion */
+.m3-spring {
+  transition: transform 320ms cubic-bezier(0.2, 0.0, 0.0, 1.0),
+              border-radius 260ms cubic-bezier(0.2, 0.0, 0.0, 1.0),
+              background-color 200ms ease,
+              color 200ms ease;
+}
+
+.m3-pressable {
+  transition: transform 220ms cubic-bezier(0.2, 0.0, 0.0, 1.0),
+              border-radius 200ms cubic-bezier(0.2, 0.0, 0.0, 1.0);
+}
+
+.m3-pressable:active {
+  transform: scale(0.97);
+}
+
+/* Fluid M3 Expressive Tab Switch Entrance */
+@keyframes m3TabEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.m3-tab-enter {
+  animation: m3TabEnter 260ms cubic-bezier(0.05, 0.7, 0.1, 1.0) both;
+}

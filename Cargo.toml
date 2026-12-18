@@ -1,7 +1,6 @@
 [workspace]
 members = [
     "nettrack-core",
-    "nettrack-cli",
     "src-tauri",
 ]
 default-members = ["src-tauri"]

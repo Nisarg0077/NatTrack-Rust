@@ -29,6 +29,21 @@ pub fn update_settings(
 }
 
 #[tauri::command]
+pub fn set_window_theme(
+    #[allow(unused_variables)] app: tauri::AppHandle,
+    #[allow(unused_variables)] is_dark: bool,
+) -> AppResult<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::Manager;
+        if let Some(window) = app.get_webview_window("main") {
+            crate::platform::desktop::apply_native_vibrancy(&window, is_dark);
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
 pub fn get_system_info() -> SystemInfo {
     let os = std::env::consts::OS.to_string();
     let arch = std::env::consts::ARCH.to_string();

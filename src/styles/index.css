@@ -1,13 +1,12 @@
-@import './tokens/glass.css';
-@import './themes/dark.css';
-@import './themes/light.css';
+@import './winui3.css';
+@import './material-expressive.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ==========================================================================
-   Global Webview Hardening & Native Desktop/Mobile Feel
+   Global WebView Hardening & High-Performance Native Shell
    ========================================================================== */
 
 * {
@@ -20,25 +19,30 @@
   touch-action: manipulation;
 }
 
-input, textarea {
+input,
+textarea {
   user-select: text;
   -webkit-user-select: text;
 }
 
-html, body, #root {
+html,
+body,
+#root {
   margin: 0;
   padding: 0;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  background-color: var(--color-bg-base);
-  color: var(--text-primary);
-  background-image: var(--color-bg-gradient);
-  background-attachment: fixed;
 }
 
-/* Custom Apple Frosted Scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -49,18 +53,18 @@ html, body, #root {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--glass-border);
-  border-radius: var(--radius-capsule);
-  backdrop-filter: blur(10px);
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--glass-border-hover);
+  background: rgba(128, 128, 128, 0.55);
 }
 
-/* Reduced Motion Support */
 @media (prefers-reduced-motion: reduce) {
-  *, ::before, ::after {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

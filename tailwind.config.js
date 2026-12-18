@@ -61,8 +61,8 @@ export default {
         'glass-glow-capsule': '0 0 35px rgba(0, 122, 255, 0.25)',
       },
       backdropBlur: {
-        'liquid': '36px',
-        'deep': '48px',
+        'liquid': '0px',
+        'deep': '0px',
       }
     },
   },

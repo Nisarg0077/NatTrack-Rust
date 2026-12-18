@@ -1977,14 +1977,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-log",
  "thiserror 2.0.21",
-]
-
-[[package]]
-name = "nettrack-cli"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "nettrack-core",
+ "window-vibrancy",
 ]
 
 [[package]]

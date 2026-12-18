@@ -14,7 +14,6 @@
 
 # Node & Package Managers
 node_modules/
-package-lock.json
 
 # Android Studio, Gradle & Generated Tauri Android Assets
 .gradle/

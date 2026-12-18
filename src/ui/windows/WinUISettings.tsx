@@ -48,12 +48,18 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
             />
           </div>
 
-          <div className="pt-3 border-t border-[var(--win-stroke)]">
+          <div className="pt-3 border-t border-[var(--win-stroke)] space-y-2">
             <WinUIToggleSwitch
               label="Minimize to System Tray"
               description="Keep monitoring in the Windows notification area when closing the window"
               checked={settings.minimize_to_tray}
               onChange={(checked) => onUpdateSettings({ ...settings, minimize_to_tray: checked })}
+            />
+            <WinUIToggleSwitch
+              label="Launch at Windows Startup"
+              description="Automatically start NetTrack in the background when signing in"
+              checked={settings.start_at_boot}
+              onChange={(checked) => onUpdateSettings({ ...settings, start_at_boot: checked })}
             />
           </div>
         </div>

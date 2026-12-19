@@ -19,6 +19,7 @@ import { MaterialAnalytics } from '../ui/android/MaterialAnalytics';
 import { MaterialExport } from '../ui/android/MaterialExport';
 import { MaterialSettings } from '../ui/android/MaterialSettings';
 import { MaterialAppDetailSheet } from '../ui/android/MaterialAppDetailSheet';
+import { MaterialPermissionModal } from '../ui/android/MaterialPermissionModal';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<NavTab>('overview');
@@ -70,6 +71,7 @@ export default function App() {
               onViewAllApps={() => setCurrentTab('apps')}
               monthlyLimitMb={telemetry.settings.monthly_data_limit_mb}
               alertThresholdPercent={telemetry.settings.alert_threshold_percent}
+              androidPermissions={telemetry.androidPermissions}
             />
           )}
           {currentTab === 'apps' && (
@@ -79,7 +81,13 @@ export default function App() {
           {currentTab === 'export' && (
             <MaterialExport
               history={telemetry.exportHistory}
+              backups={telemetry.databaseBackups}
               onExport={telemetry.handleExport}
+              onDeleteExport={telemetry.handleDeleteExport}
+              onOpenFileLocation={telemetry.handleOpenFileLocation}
+              onShareReport={telemetry.handleShareReport}
+              onExportDatabase={telemetry.handleExportDatabase}
+              onImportDatabase={telemetry.handleImportDatabase}
               filter={telemetry.filter}
             />
           )}
@@ -88,8 +96,16 @@ export default function App() {
               settings={telemetry.settings}
               onUpdateSettings={telemetry.updateSettings}
               systemInfo={telemetry.systemInfo}
+              systemTheme={telemetry.systemTheme}
               theme={telemetry.theme}
               onToggleTheme={telemetry.toggleTheme}
+              updateInfo={telemetry.updateInfo}
+              isCheckingUpdate={telemetry.isCheckingUpdate}
+              isInstallingUpdate={telemetry.isInstallingUpdate}
+              onCheckForUpdates={telemetry.handleCheckForUpdates}
+              onInstallUpdate={telemetry.handleInstallUpdate}
+              androidPermissions={telemetry.androidPermissions}
+              onRefreshPermissions={telemetry.refreshAndroidPermissions}
             />
           )}
         </MaterialExpressiveShell>
@@ -97,6 +113,13 @@ export default function App() {
         <MaterialAppDetailSheet
           app={telemetry.selectedApp}
           onClose={() => telemetry.setSelectedApp(null)}
+        />
+
+        <MaterialPermissionModal
+          isOpen={telemetry.showPermissionPrompt}
+          permissions={telemetry.androidPermissions}
+          onRefresh={telemetry.refreshAndroidPermissions}
+          onDismiss={telemetry.dismissPermissionPrompt}
         />
       </>
     );
@@ -136,7 +159,14 @@ export default function App() {
         {currentTab === 'export' && (
           <WinUIExport
             history={telemetry.exportHistory}
+            backups={telemetry.databaseBackups}
+            storagePaths={telemetry.storagePaths}
             onExport={telemetry.handleExport}
+            onDeleteExport={telemetry.handleDeleteExport}
+            onOpenFileLocation={telemetry.handleOpenFileLocation}
+            onShareReport={telemetry.handleShareReport}
+            onExportDatabase={telemetry.handleExportDatabase}
+            onImportDatabase={telemetry.handleImportDatabase}
             filter={telemetry.filter}
           />
         )}
@@ -145,8 +175,14 @@ export default function App() {
             settings={telemetry.settings}
             onUpdateSettings={telemetry.updateSettings}
             systemInfo={telemetry.systemInfo}
+            systemTheme={telemetry.systemTheme}
             theme={telemetry.theme}
             onToggleTheme={telemetry.toggleTheme}
+            updateInfo={telemetry.updateInfo}
+            isCheckingUpdate={telemetry.isCheckingUpdate}
+            isInstallingUpdate={telemetry.isInstallingUpdate}
+            onCheckForUpdates={telemetry.handleCheckForUpdates}
+            onInstallUpdate={telemetry.handleInstallUpdate}
           />
         )}
       </WinUIShell>

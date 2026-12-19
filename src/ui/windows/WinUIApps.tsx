@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Layers, Smartphone, Cpu, X } from 'lucide-react';
 import { WinUICard, WinUISegmented } from './WinUIComponents';
+import { AppIcon } from '../../components/common/AppIcon';
 import { formatBytes, formatPercentage } from '../../utils/formatters';
 import type { AppUsage } from '../../types/telemetry';
 
@@ -131,19 +132,13 @@ export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, onSelectApp }) => {
                   className="w-full text-left py-2.5 px-2 -mx-2 rounded-[4px] hover:bg-[var(--win-subtle)] transition-colors flex items-center justify-between gap-4 cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] flex items-center justify-center font-semibold text-[13px] shrink-0 overflow-hidden">
-                      {app.icon_base64 ? (
-                        <img
-                          src={`data:image/png;base64,${app.icon_base64}`}
-                          alt={app.app_name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span style={{ color: 'var(--win-accent)' }}>
-                          {app.app_name.charAt(0).toUpperCase()}
-                        </span>
-                      )}
-                    </div>
+                    <AppIcon
+                      packageName={app.package_name}
+                      appName={app.app_name}
+                      initialIcon={app.icon_base64}
+                      className="w-9 h-9 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[13px]"
+                      fallbackColor="var(--win-accent)"
+                    />
                     <div className="min-w-0">
                       <div className="text-[13px] font-medium text-[var(--win-text-primary)] truncate">
                         {app.app_name}

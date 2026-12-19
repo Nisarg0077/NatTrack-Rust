@@ -19,17 +19,38 @@ pub fn run() {
             commands::get_dashboard,
             commands::get_realtime,
             commands::refresh_telemetry,
+            commands::check_quota_alert,
+            commands::send_os_notification,
             // App Usage Commands
             commands::get_apps,
             commands::get_app_trend,
-            // Export Commands
+            commands::get_app_icon,
+            // Export & Database Backup Commands
             commands::export_report,
             commands::get_export_history,
+            commands::delete_export_record,
+            commands::open_file_location,
+            commands::share_report,
+            commands::export_database,
+            commands::import_database,
+            commands::list_database_backups,
+            commands::get_storage_paths,
             // Settings & System Info Commands
             commands::get_settings,
             commands::update_settings,
             commands::set_window_theme,
+            commands::get_system_theme,
             commands::get_system_info,
+            commands::download_and_install_update,
+            // Android Native Bridge Commands
+            commands::get_android_permissions,
+            commands::request_android_usage_access,
+            commands::request_android_notification_permission,
+            commands::set_android_background_service,
+            commands::set_android_boot_start,
+            commands::save_android_public_file,
+            commands::show_android_quota_notification,
+            commands::update_android_notification_telemetry,
         ])
         .setup(move |app| {
             // 1. Initialize a single TelemetryService instance (app_data_dir -> default -> temp)

@@ -127,13 +127,19 @@ pub struct ExportRecord {
     pub date_range: String,
 }
 
+fn default_monet_enabled() -> bool {
+    true
+}
+
 /// Global user & runtime telemetry settings
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TelemetrySettings {
     pub polling_interval_secs: u64,
     pub start_at_boot: bool,
     pub minimize_to_tray: bool,
-    pub theme: String, // "dark", "light", "system"
+    pub theme: String, // "system", "dark", "light"
+    #[serde(default = "default_monet_enabled")]
+    pub monet_enabled: bool,
     pub monthly_data_limit_mb: Option<u64>,
     pub alert_threshold_percent: Option<u8>,
 }
@@ -144,7 +150,8 @@ impl Default for TelemetrySettings {
             polling_interval_secs: 60,
             start_at_boot: false,
             minimize_to_tray: true,
-            theme: "dark".to_string(),
+            theme: "system".to_string(),
+            monet_enabled: true,
             monthly_data_limit_mb: None,
             alert_threshold_percent: Some(85),
         }
@@ -161,4 +168,24 @@ pub struct DashboardPayload {
     pub top_apps: Vec<AppUsage>,
     pub total_app_count: usize,
     pub last_updated_millis: i64,
+}
+
+/// Metadata for an exported/imported full database backup file
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DatabaseBackupRecord {
+    pub file_name: String,
+    pub file_path: String,
+    pub created_at: String,
+    pub size_bytes: u64,
+    pub days_count: usize,
+    pub apps_count: usize,
+}
+
+/// Quota threshold alert event emitted once per crossing per billing month
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuotaAlertStatus {
+    pub level: String, // "warning" | "exceeded"
+    pub used_bytes: u64,
+    pub limit_bytes: u64,
+    pub percent: f64,
 }

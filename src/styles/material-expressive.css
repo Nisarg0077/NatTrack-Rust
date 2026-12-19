@@ -40,38 +40,38 @@
 }
 
 :root.ui-android.theme-light {
-  --m3-surface: #F9F9FF;
+  --m3-surface: #F3F5FA;
   --m3-surface-container-lowest: #FFFFFF;
-  --m3-surface-container-low: #F2F3FA;
-  --m3-surface-container: #ECEDF4;
-  --m3-surface-container-high: #E6E8EE;
-  --m3-surface-container-highest: #E0E2E9;
+  --m3-surface-container-low: #FFFFFF;
+  --m3-surface-container: #EAEFF7;
+  --m3-surface-container-high: #DFE5F0;
+  --m3-surface-container-highest: #D3DBE9;
 
-  --m3-primary: #0B57D0;
+  --m3-primary: #0A53C7;
   --m3-on-primary: #FFFFFF;
-  --m3-primary-container: #D3E3FD;
-  --m3-on-primary-container: #041E49;
+  --m3-primary-container: #C6DCFF;
+  --m3-on-primary-container: #031B44;
 
-  --m3-secondary: #565E71;
-  --m3-secondary-container: #DAE2F9;
-  --m3-on-secondary-container: #131C2B;
+  --m3-secondary: #48546B;
+  --m3-secondary-container: #CEDBF4;
+  --m3-on-secondary-container: #101A2B;
 
-  --m3-tertiary: #715573;
-  --m3-tertiary-container: #FBD7FC;
-  --m3-on-tertiary-container: #29132D;
+  --m3-tertiary: #6C4A70;
+  --m3-tertiary-container: #F5CBF7;
+  --m3-on-tertiary-container: #27102B;
 
-  --m3-on-surface: #1A1C20;
-  --m3-on-surface-variant: #44474F;
-  --m3-outline: #74777F;
-  --m3-outline-variant: #C4C6D0;
+  --m3-on-surface: #14171F;
+  --m3-on-surface-variant: #3B404B;
+  --m3-outline: #646A76;
+  --m3-outline-variant: #B6BDCC;
 
-  --m3-success: #146C2E;
-  --m3-warning: #8C5000;
-  --m3-error: #BA1A1A;
-  --m3-error-container: #FFDAD6;
+  --m3-success: #116629;
+  --m3-warning: #854B00;
+  --m3-error: #B31616;
+  --m3-error-container: #FFD2CE;
 
-  --surface-card: #F2F3FA;
-  --surface-subtle: #E6E8EE;
+  --surface-card: #FFFFFF;
+  --surface-subtle: #DFE5F0;
 }
 
 .m3-root {

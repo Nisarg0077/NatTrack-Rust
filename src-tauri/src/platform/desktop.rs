@@ -77,9 +77,25 @@ pub fn setup_desktop_integration<R: Runtime>(app: &AppHandle<R>) -> AppResult<()
 
     // 2. Configure Desktop Window & Native DWM Vibrancy
     if let Some(main_window) = app.get_webview_window("main") {
+        // Seamless WinUI 3 custom titlebar with native Mica frame
+        let _ = main_window.set_decorations(false);
+
         let is_dark = app
             .try_state::<TelemetryService>()
-            .map(|s| s.get_settings().theme != "light")
+            .map(|s| match s.get_settings().theme.as_str() {
+                "light" => false,
+                "dark" => true,
+                _ => {
+                    #[cfg(target_os = "windows")]
+                    {
+                        crate::commands::settings::windows_system_is_dark()
+                    }
+                    #[cfg(not(target_os = "windows"))]
+                    {
+                        true
+                    }
+                }
+            })
             .unwrap_or(true);
 
         #[cfg(target_os = "windows")]

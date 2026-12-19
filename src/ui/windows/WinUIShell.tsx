@@ -15,7 +15,11 @@ import {
   AlertCircle,
   Info,
   X,
+  Minus,
+  Square,
+  Copy,
 } from 'lucide-react';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { clsx } from 'clsx';
 import { WinUIButton, WinUISegmented } from './WinUIComponents';
 import type { NavTab, NotificationMessage } from '../../hooks/useTelemetry';
@@ -55,6 +59,27 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
   children,
 }) => {
   const [paneExpanded, setPaneExpanded] = useState(true);
+  const [isMaximized, setIsMaximized] = useState(false);
+
+  const handleMinimize = () => {
+    try {
+      getCurrentWindow().minimize();
+    } catch {}
+  };
+
+  const handleToggleMaximize = async () => {
+    try {
+      const win = getCurrentWindow();
+      await win.toggleMaximize();
+      setIsMaximized(await win.isMaximized());
+    } catch {}
+  };
+
+  const handleClose = () => {
+    try {
+      getCurrentWindow().close();
+    } catch {}
+  };
 
   const primaryItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
     { id: 'overview', label: 'Overview', icon: <LayoutGrid size={16} /> },
@@ -98,7 +123,54 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
   };
 
   return (
-    <div className="winui-root winui-mica-backdrop flex h-screen w-screen overflow-hidden select-none p-2 gap-2">
+    <div className="winui-root winui-mica-backdrop flex flex-col h-screen w-screen overflow-hidden select-none">
+      {/* 0. Seamless WinUI 3 Custom Titlebar (Draggable + Caption Buttons) */}
+      <div
+        data-tauri-drag-region
+        onDoubleClick={handleToggleMaximize}
+        className="h-9 shrink-0 flex items-center justify-between pl-3 pr-0 select-none"
+      >
+        <div data-tauri-drag-region className="flex items-center gap-2 pointer-events-none">
+          <div
+            className="w-4 h-4 rounded-[4px] flex items-center justify-center"
+            style={{ backgroundColor: 'var(--win-accent)', color: 'var(--win-on-accent)' }}
+          >
+            <Network size={10} />
+          </div>
+          <span className="text-[12px] font-medium text-[var(--win-text-secondary)]">
+            NetTrack — Network Telemetry
+          </span>
+        </div>
+
+        <div className="flex items-center h-full">
+          <button
+            type="button"
+            onClick={handleMinimize}
+            className="w-11 h-full flex items-center justify-center hover:bg-[var(--win-subtle-hover)] text-[var(--win-text-primary)] transition-colors cursor-pointer"
+            aria-label="Minimize"
+          >
+            <Minus size={13} />
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleMaximize}
+            className="w-11 h-full flex items-center justify-center hover:bg-[var(--win-subtle-hover)] text-[var(--win-text-primary)] transition-colors cursor-pointer"
+            aria-label="Maximize"
+          >
+            {isMaximized ? <Copy size={11} /> : <Square size={11} />}
+          </button>
+          <button
+            type="button"
+            onClick={handleClose}
+            className="w-11 h-full flex items-center justify-center hover:bg-[#C42B1C] hover:text-white text-[var(--win-text-primary)] transition-colors cursor-pointer"
+            aria-label="Close"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex-1 flex min-h-0 overflow-hidden px-2 pb-2 gap-2">
       {/* 1. WinUI 3 Frosted Acrylic NavigationView Left Pane */}
       <aside
         className={clsx(
@@ -203,9 +275,9 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
 
         {/* WinUI 3 Rounded InfoBar Notification */}
         {notification && (
-          <div className="px-6 pt-3 max-w-7xl w-full mx-auto">
+          <div className="shrink-0 px-6 pt-3 max-w-7xl w-full mx-auto">
             <div
-              className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-[13px]"
+              className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-[13px] shadow-sm"
               style={{
                 backgroundColor: 'var(--win-card-secondary)',
                 borderColor: 'var(--win-stroke-strong)',
@@ -242,6 +314,7 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
         <main className="flex-1 overflow-y-auto px-6 py-5">
           <div className="max-w-7xl mx-auto">{children}</div>
         </main>
+      </div>
       </div>
     </div>
   );

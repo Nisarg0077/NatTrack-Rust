@@ -7,12 +7,15 @@ import {
   AlertTriangle,
   ShieldAlert,
   Calendar,
+  ShieldCheck,
 } from 'lucide-react';
 import { M3Card, M3LinearProgress } from './MaterialComponents';
 import { AnimatedCounter } from '../../components/common/AnimatedCounter';
 import { UsageAreaChart } from '../../components/common/UsageAreaChart';
+import { AppIcon } from '../../components/common/AppIcon';
+import { TauriClient } from '../../services/tauri';
 import { formatBytes } from '../../utils/formatters';
-import type { DashboardPayload, AppUsage } from '../../types/telemetry';
+import type { DashboardPayload, AppUsage, AndroidPermissionsStatus } from '../../types/telemetry';
 
 export interface MaterialDashboardProps {
   data: DashboardPayload | null;
@@ -20,6 +23,7 @@ export interface MaterialDashboardProps {
   onViewAllApps: () => void;
   monthlyLimitMb?: number | null;
   alertThresholdPercent?: number | null;
+  androidPermissions?: AndroidPermissionsStatus | null;
 }
 
 export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
@@ -28,6 +32,7 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
   onViewAllApps,
   monthlyLimitMb = 51200,
   alertThresholdPercent = 85,
+  androidPermissions,
 }) => {
   const totalBytes = data?.daily_summary.total_combined_bytes ?? 0;
   const rxBytes = data?.daily_summary.total_rx_bytes ?? 0;
@@ -50,6 +55,32 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* 0. Usage Access Permission Prompt (Required on Android 10+ to track other apps) */}
+      {androidPermissions && !androidPermissions.usageStats && (
+        <M3Card tone="tertiary" className="space-y-2.5">
+          <div className="flex items-start gap-3">
+            <ShieldCheck size={20} className="shrink-0 mt-0.5" />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold">Grant Usage Access</div>
+              <p className="text-xs opacity-85 mt-0.5">
+                Android requires Usage Access permission to track bandwidth used by other apps.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => TauriClient.requestAndroidUsageAccess()}
+            className="w-full py-2.5 rounded-full text-xs font-bold m3-pressable cursor-pointer"
+            style={{
+              backgroundColor: 'var(--m3-surface-container-lowest)',
+              color: 'var(--m3-on-surface)',
+            }}
+          >
+            Open Usage Access Settings
+          </button>
+        </M3Card>
+      )}
+
       {/* 1. Expressive Hero Total Usage Card (primaryContainer) */}
       <M3Card tone="primary" className="rounded-[28px] p-5 space-y-4">
         <div className="flex items-center justify-between">
@@ -200,23 +231,12 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
                   style={{ backgroundColor: 'var(--m3-surface-container)' }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-10 h-10 rounded-[14px] flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden"
-                      style={{
-                        backgroundColor: 'var(--m3-primary-container)',
-                        color: 'var(--m3-on-primary-container)',
-                      }}
-                    >
-                      {app.icon_base64 ? (
-                        <img
-                          src={`data:image/png;base64,${app.icon_base64}`}
-                          alt={app.app_name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        app.app_name.charAt(0).toUpperCase()
-                      )}
-                    </div>
+                    <AppIcon
+                      packageName={app.package_name}
+                      appName={app.app_name}
+                      initialIcon={app.icon_base64}
+                      className="w-10 h-10 rounded-[14px] text-sm bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]"
+                    />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold truncate">{app.app_name}</div>
                       <div

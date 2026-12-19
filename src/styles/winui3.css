@@ -9,7 +9,7 @@
   --win-bg-mica-alt: rgba(24, 24, 28, 0.36);
   --win-layer: rgba(32, 32, 38, 0.44);
   --win-card: rgba(44, 46, 54, 0.52);
-  --win-card-secondary: rgba(56, 58, 68, 0.65);
+  --win-card-secondary: rgba(48, 50, 60, 0.92);
   --win-subtle: rgba(255, 255, 255, 0.06);
   --win-subtle-hover: rgba(255, 255, 255, 0.10);
   --win-subtle-pressed: rgba(255, 255, 255, 0.04);
@@ -33,29 +33,29 @@
 
 :root.ui-windows.theme-light {
   --win-bg-mica: transparent;
-  --win-bg-mica-alt: rgba(246, 248, 252, 0.42);
-  --win-layer: rgba(250, 251, 254, 0.50);
-  --win-card: rgba(255, 255, 255, 0.60);
-  --win-card-secondary: rgba(255, 255, 255, 0.78);
-  --win-subtle: rgba(0, 0, 0, 0.045);
-  --win-subtle-hover: rgba(0, 0, 0, 0.075);
-  --win-subtle-pressed: rgba(0, 0, 0, 0.03);
-  --win-stroke: rgba(0, 0, 0, 0.07);
-  --win-stroke-strong: rgba(0, 0, 0, 0.13);
-  --win-text-primary: #1A1A1A;
-  --win-text-secondary: #50555E;
-  --win-text-tertiary: #7A808A;
+  --win-bg-mica-alt: rgba(240, 244, 250, 0.72);
+  --win-layer: rgba(246, 248, 252, 0.78);
+  --win-card: rgba(255, 255, 255, 0.86);
+  --win-card-secondary: rgba(244, 247, 252, 0.92);
+  --win-subtle: rgba(0, 0, 0, 0.055);
+  --win-subtle-hover: rgba(0, 0, 0, 0.09);
+  --win-subtle-pressed: rgba(0, 0, 0, 0.035);
+  --win-stroke: rgba(0, 0, 0, 0.11);
+  --win-stroke-strong: rgba(0, 0, 0, 0.18);
+  --win-text-primary: #111318;
+  --win-text-secondary: #3B404A;
+  --win-text-tertiary: #5C626E;
   --win-accent: #005FB8;
-  --win-accent-hover: #1975C5;
+  --win-accent-hover: #006FD6;
   --win-accent-pressed: #004E98;
   --win-on-accent: #FFFFFF;
-  --win-success: #0F7B0F;
-  --win-warning: #9D5D00;
-  --win-critical: #C42B1C;
-  --win-shadow-flyout: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --win-shadow-dialog: 0 24px 48px rgba(0, 0, 0, 0.22);
-  --surface-card: rgba(255, 255, 255, 0.78);
-  --surface-subtle: rgba(0, 0, 0, 0.05);
+  --win-success: #0D6E0D;
+  --win-warning: #8F5200;
+  --win-critical: #B81F12;
+  --win-shadow-flyout: 0 8px 24px rgba(0, 0, 0, 0.14);
+  --win-shadow-dialog: 0 24px 48px rgba(0, 0, 0, 0.24);
+  --surface-card: rgba(255, 255, 255, 0.92);
+  --surface-subtle: rgba(0, 0, 0, 0.065);
 }
 
 :root.ui-windows,

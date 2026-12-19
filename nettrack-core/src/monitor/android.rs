@@ -46,6 +46,88 @@ impl AndroidNetworkMonitor {
     }
 
     #[cfg(target_os = "android")]
+    fn query_network_stats_manager(
+        env: &mut jni::JNIEnv<'_>,
+        context: &jni::objects::JObject<'_>,
+    ) -> Option<Vec<AppUsage>> {
+        let loader = env
+            .call_method(context, "getClassLoader", "()Ljava/lang/ClassLoader;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        let cls_name = env.new_string("com.nettrack.app.NetTrackBridge").ok()?;
+        let bridge_cls_obj = env
+            .call_method(
+                &loader,
+                "loadClass",
+                "(Ljava/lang/String;)Ljava/lang/Class;",
+                &[JValue::Object(&cls_name)],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+        let bridge_cls = jni::objects::JClass::from(bridge_cls_obj);
+
+        let arr_obj = env
+            .call_static_method(
+                bridge_cls,
+                "queryTodayAppUsage",
+                "(Landroid/content/Context;)[Ljava/lang/String;",
+                &[JValue::Object(context)],
+            )
+            .ok()?
+            .l()
+            .ok()?;
+
+        let arr = jni::objects::JObjectArray::from(arr_obj);
+        let len = env.get_array_length(&arr).ok()?;
+        if len <= 0 {
+            return None;
+        }
+
+        let mut results = Vec::with_capacity(len as usize);
+        for i in 0..len {
+            let item = match env.get_object_array_element(&arr, i) {
+                Ok(o) => o,
+                Err(_) => continue,
+            };
+            let jstr = jni::objects::JString::from(item);
+            let line: String = match env.get_string(&jstr) {
+                Ok(s) => s.into(),
+                Err(_) => continue,
+            };
+            let parts: Vec<&str> = line.split('\t').collect();
+            if parts.len() >= 4 {
+                let pkg = parts[0].to_string();
+                let name = parts[1].to_string();
+                let rx = parts[2].parse::<u64>().unwrap_or(0);
+                let tx = parts[3].parse::<u64>().unwrap_or(0);
+                let fg_ms = parts.get(4).and_then(|s| s.parse::<u64>().ok()).filter(|&v| v > 0);
+                if rx == 0 && tx == 0 {
+                    continue;
+                }
+                results.push(AppUsage {
+                    package_name: pkg,
+                    app_name: name,
+                    rx_bytes: rx,
+                    tx_bytes: tx,
+                    total_bytes: rx.saturating_add(tx),
+                    connection_count: 1,
+                    icon_base64: None,
+                    foreground_time_ms: fg_ms,
+                });
+            }
+        }
+
+        if results.is_empty() {
+            None
+        } else {
+            results.sort_by(|a, b| b.total_bytes.cmp(&a.total_bytes));
+            Some(results)
+        }
+    }
+
+    #[cfg(target_os = "android")]
     fn get_app_usage_jni() -> Option<Vec<AppUsage>> {
         let vm_ptr = ndk_context::android_context().vm();
         let ctx_ptr = ndk_context::android_context().context();
@@ -56,6 +138,13 @@ impl AndroidNetworkMonitor {
         let vm = unsafe { jni::JavaVM::from_raw(vm_ptr.cast()) }.ok()?;
         let mut env = vm.attach_current_thread().ok()?;
         let context = unsafe { jni::objects::JObject::from_raw(ctx_ptr.cast()) };
+
+        // 1. Prefer Android NetworkStatsManager (tracks ALL apps on Android 10+ when Usage Access is granted)
+        if let Some(nsm_apps) = Self::query_network_stats_manager(&mut env, &context) {
+            return Some(nsm_apps);
+        }
+
+        // 2. Fallback to TrafficStats per-UID querying
 
         // context.getPackageManager()
         let pm = env.call_method(&context, "getPackageManager", "()Landroid/content/pm/PackageManager;", &[]).ok()?.l().ok()?;

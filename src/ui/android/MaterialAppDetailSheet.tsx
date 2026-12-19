@@ -52,6 +52,12 @@ export const MaterialAppDetailSheet: React.FC<MaterialAppDetailSheetProps> = ({ 
           >
             {app.package_name}
           </p>
+          {app.foreground_time_ms && app.foreground_time_ms > 0 ? (
+            <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--m3-primary)' }}>
+              Foreground Time: {Math.floor(app.foreground_time_ms / 60000)}m{' '}
+              {Math.floor((app.foreground_time_ms % 60000) / 1000)}s
+            </p>
+          ) : null}
         </div>
 
         {/* Metric Chips */}

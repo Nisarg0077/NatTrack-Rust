@@ -11,6 +11,7 @@ import {
 import { WinUICard, WinUIButton, WinUIProgressBar } from './WinUIComponents';
 import { AnimatedCounter } from '../../components/common/AnimatedCounter';
 import { UsageAreaChart } from '../../components/common/UsageAreaChart';
+import { AppIcon } from '../../components/common/AppIcon';
 import { formatBitsPerSec, formatBytes } from '../../utils/formatters';
 import type { DashboardPayload, AppUsage, DateRangeFilter } from '../../types/telemetry';
 
@@ -178,19 +179,13 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] flex items-center justify-center text-[12px] font-semibold shrink-0 overflow-hidden">
-                          {app.icon_base64 ? (
-                            <img
-                              src={`data:image/png;base64,${app.icon_base64}`}
-                              alt={app.app_name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <span style={{ color: 'var(--win-accent)' }}>
-                              {app.app_name.charAt(0).toUpperCase()}
-                            </span>
-                          )}
-                        </div>
+                        <AppIcon
+                          packageName={app.package_name}
+                          appName={app.app_name}
+                          initialIcon={app.icon_base64}
+                          className="w-8 h-8 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[12px]"
+                          fallbackColor="var(--win-accent)"
+                        />
                         <div className="min-w-0">
                           <div className="text-[13px] font-medium text-[var(--win-text-primary)] truncate">
                             {app.app_name}

@@ -61,13 +61,38 @@ export interface ExportRecord {
   date_range: string;
 }
 
+export type ThemePreference = 'system' | 'dark' | 'light';
+
 export interface TelemetrySettings {
   polling_interval_secs: number;
   start_at_boot: boolean;
   minimize_to_tray: boolean;
-  theme: 'dark' | 'light' | 'system';
+  theme: ThemePreference;
+  monet_enabled?: boolean;
   monthly_data_limit_mb?: number | null;
   alert_threshold_percent?: number | null;
+}
+
+export interface SystemThemeInfo {
+  is_dark: boolean;
+  accent_color?: string | null;
+  supports_monet: boolean;
+  primary?: string | null;
+  secondary?: string | null;
+  tertiary?: string | null;
+  surface?: string | null;
+}
+
+export interface AppUpdateInfo {
+  available: boolean;
+  current_version: string;
+  latest_version: string;
+  release_name: string;
+  release_notes: string;
+  release_url: string;
+  download_url?: string | null;
+  asset_name?: string | null;
+  asset_size_bytes?: number | null;
 }
 
 export interface DashboardPayload {
@@ -92,4 +117,31 @@ export interface SystemInfo {
 export interface AppError {
   type: 'Telemetry' | 'Export' | 'Storage' | 'InvalidParameter' | 'Platform' | 'Internal';
   message: string;
+}
+
+export interface DatabaseBackupRecord {
+  file_name: string;
+  file_path: string;
+  created_at: string;
+  size_bytes: number;
+  days_count: number;
+  apps_count: number;
+}
+
+export interface StoragePathsInfo {
+  reports_dir: string;
+  backups_dir: string;
+}
+
+export interface QuotaAlertStatus {
+  level: 'warning' | 'exceeded';
+  used_bytes: number;
+  limit_bytes: number;
+  percent: number;
+}
+
+export interface AndroidPermissionsStatus {
+  usageStats: boolean;
+  notifications: boolean;
+  backgroundService: boolean;
 }

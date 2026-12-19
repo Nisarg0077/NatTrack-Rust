@@ -7,8 +7,8 @@ use std::time::Duration;
 use crate::analytics::RateEstimator;
 use crate::exporter::Exporter;
 use crate::models::{
-    AppUsage, DashboardPayload, DateRangeFilter, ExportFormat, ExportRecord, RealtimeSpeed,
-    TelemetrySettings,
+    AppUsage, DashboardPayload, DatabaseBackupRecord, DateRangeFilter, ExportFormat, ExportRecord,
+    QuotaAlertStatus, RealtimeSpeed, TelemetrySettings,
 };
 use crate::monitor::{create_platform_monitor, NetworkMonitor};
 use crate::storage::TelemetryStorage;
@@ -19,6 +19,7 @@ pub struct TelemetryEngine {
     rate_estimator: RwLock<RateEstimator>,
     dashboard_cache: RwLock<DashboardPayload>,
     is_running: AtomicBool,
+    last_alert_state: RwLock<(String, String)>, // (YYYY-MM, "none" | "warning" | "exceeded")
 }
 
 impl TelemetryEngine {
@@ -41,6 +42,7 @@ impl TelemetryEngine {
             rate_estimator,
             dashboard_cache,
             is_running: AtomicBool::new(false),
+            last_alert_state: RwLock::new((String::new(), "none".to_string())),
         });
 
         // Perform initial baseline sample
@@ -132,11 +134,18 @@ impl TelemetryEngine {
         custom_dir: Option<PathBuf>,
     ) -> Result<ExportRecord, String> {
         let apps = self.get_app_usages(&filter);
-        let daily = self.storage.get_today_telemetry();
-        let target_dir = custom_dir.unwrap_or_else(|| {
-            let default_exp = self.storage.get_export_dir();
-            default_exp
-        });
+        let (system_rx, system_tx) = match &filter {
+            DateRangeFilter::Today => {
+                let daily = self.storage.get_today_telemetry();
+                (daily.total_rx_bytes, daily.total_tx_bytes)
+            }
+            _ => {
+                let rx: u64 = apps.iter().map(|a| a.rx_bytes).sum();
+                let tx: u64 = apps.iter().map(|a| a.tx_bytes).sum();
+                (rx, tx)
+            }
+        };
+        let target_dir = custom_dir.unwrap_or_else(|| self.storage.get_export_dir());
 
         let label = match &filter {
             DateRangeFilter::Today => "Today",
@@ -151,14 +160,87 @@ impl TelemetryEngine {
             format,
             &apps,
             label,
-            daily.total_rx_bytes,
-            daily.total_tx_bytes,
+            system_rx,
+            system_tx,
         )?;
 
         // Record in export history
         let _ = self.storage.add_export_record(record.clone());
 
         Ok(record)
+    }
+
+    /// Export complete local database (settings, history, and all daily buckets)
+    pub fn export_database(&self, custom_dir: Option<PathBuf>) -> Result<DatabaseBackupRecord, String> {
+        self.storage.export_database_to_file(custom_dir)
+    }
+
+    /// Import and restore a full database backup from JSON content
+    pub fn import_database_json(&self, json_str: &str) -> Result<DatabaseBackupRecord, String> {
+        let record = self.storage.import_database_from_json(json_str)?;
+        let _ = self.sample_once();
+        Ok(record)
+    }
+
+    /// Import a database backup from a file path on disk
+    pub fn import_database_file(&self, path: &std::path::Path) -> Result<DatabaseBackupRecord, String> {
+        let content = std::fs::read_to_string(path)
+            .map_err(|e| format!("Failed to read backup file: {}", e))?;
+        self.import_database_json(&content)
+    }
+
+    /// List available database backups
+    pub fn list_database_backups(&self) -> Vec<DatabaseBackupRecord> {
+        self.storage.list_database_backups()
+    }
+
+    /// Get reports export directory
+    pub fn get_export_dir(&self) -> PathBuf {
+        self.storage.get_export_dir()
+    }
+
+    /// Get database backups directory
+    pub fn get_backup_dir(&self) -> PathBuf {
+        self.storage.get_backup_dir()
+    }
+
+    /// Check if monthly quota threshold has been newly crossed (fires once per level per month)
+    pub fn check_quota_alert(&self) -> Option<QuotaAlertStatus> {
+        let settings = self.get_settings();
+        let limit_mb = settings.monthly_data_limit_mb.unwrap_or(51200);
+        if limit_mb == 0 {
+            return None;
+        }
+        let limit_bytes = limit_mb.saturating_mul(1024 * 1024);
+        let threshold_pct = settings.alert_threshold_percent.unwrap_or(85) as f64;
+
+        let used_bytes = self.storage.get_current_month_total_bytes();
+        let percent = (used_bytes as f64 / limit_bytes as f64) * 100.0;
+
+        let level = if percent >= 100.0 {
+            "exceeded"
+        } else if percent >= threshold_pct {
+            "warning"
+        } else {
+            return None;
+        };
+
+        let month_key = chrono::Local::now().format("%Y-%m").to_string();
+        if let Ok(mut guard) = self.last_alert_state.write() {
+            if guard.0 == month_key
+                && (guard.1 == level || (guard.1 == "exceeded" && level == "warning"))
+            {
+                return None;
+            }
+            *guard = (month_key, level.to_string());
+        }
+
+        Some(QuotaAlertStatus {
+            level: level.to_string(),
+            used_bytes,
+            limit_bytes,
+            percent,
+        })
     }
 
     /// Retrieve export history records

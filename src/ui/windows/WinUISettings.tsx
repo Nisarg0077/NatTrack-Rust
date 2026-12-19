@@ -1,22 +1,38 @@
 import React from 'react';
-import { Moon, Sun, ShieldCheck } from 'lucide-react';
-import { WinUICard, WinUISegmented, WinUIToggleSwitch } from './WinUIComponents';
-import type { TelemetrySettings, SystemInfo } from '../../types/telemetry';
+import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck } from 'lucide-react';
+import { WinUICard, WinUISegmented, WinUIToggleSwitch, WinUIButton } from './WinUIComponents';
+import type {
+  TelemetrySettings,
+  SystemInfo,
+  SystemThemeInfo,
+  AppUpdateInfo,
+  ThemePreference,
+} from '../../types/telemetry';
 
 export interface WinUISettingsProps {
   settings: TelemetrySettings;
   onUpdateSettings: (settings: TelemetrySettings) => void;
   systemInfo: SystemInfo | null;
+  systemTheme?: SystemThemeInfo | null;
   theme: 'dark' | 'light';
   onToggleTheme: () => void;
+  updateInfo?: AppUpdateInfo | null;
+  isCheckingUpdate?: boolean;
+  isInstallingUpdate?: boolean;
+  onCheckForUpdates?: () => void;
+  onInstallUpdate?: () => void;
 }
 
 export const WinUISettings: React.FC<WinUISettingsProps> = ({
   settings,
   onUpdateSettings,
   systemInfo,
-  theme,
-  onToggleTheme,
+  systemTheme,
+  updateInfo,
+  isCheckingUpdate,
+  isInstallingUpdate,
+  onCheckForUpdates,
+  onInstallUpdate,
 }) => {
   const currentLimitMb = settings.monthly_data_limit_mb ?? 51200;
   const currentThreshold = settings.alert_threshold_percent ?? 85;
@@ -118,27 +134,96 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
         </div>
       </WinUICard>
 
-      {/* 3. Personalization */}
-      <WinUICard title="Personalization" subtitle="Windows 11 Fluent 2 appearance">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-medium text-[var(--win-text-primary)]">App Theme</div>
-            <div className="text-[12px] text-[var(--win-text-secondary)]">
-              Switch between Windows Dark and Light Mica palettes
+      {/* 3. Personalization & Monet */}
+      <WinUICard title="Personalization &amp; System Colors" subtitle="Windows 11 Fluent 2 appearance &amp; accent blending">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-medium text-[var(--win-text-primary)]">App Theme</div>
+              <div className="text-[12px] text-[var(--win-text-secondary)]">
+                Follow Windows Dark/Light mode automatically or pick manually
+              </div>
             </div>
+            <WinUISegmented
+              value={settings.theme}
+              onChange={(val) =>
+                onUpdateSettings({ ...settings, theme: val as ThemePreference })
+              }
+              options={[
+                { value: 'system', label: 'Auto', icon: <Monitor size={13} /> },
+                { value: 'dark', label: 'Dark', icon: <Moon size={13} /> },
+                { value: 'light', label: 'Light', icon: <Sun size={13} /> },
+              ]}
+            />
           </div>
-          <WinUISegmented
-            value={theme}
-            onChange={() => onToggleTheme()}
-            options={[
-              { value: 'dark', label: 'Dark', icon: <Moon size={13} /> },
-              { value: 'light', label: 'Light', icon: <Sun size={13} /> },
-            ]}
-          />
+
+          <div className="pt-3 border-t border-[var(--win-stroke)] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Palette size={16} style={{ color: 'var(--win-accent)' }} />
+              <div>
+                <div className="text-[13px] font-medium text-[var(--win-text-primary)] flex items-center gap-2">
+                  <span>Monet / Windows Accent Blending</span>
+                  {systemTheme?.accent_color && (
+                    <span
+                      className="inline-block w-3 h-3 rounded-full border border-white/25"
+                      style={{ backgroundColor: systemTheme.accent_color }}
+                      title={`Detected OS Accent: ${systemTheme.accent_color}`}
+                    />
+                  )}
+                </div>
+                <div className="text-[12px] text-[var(--win-text-secondary)]">
+                  Blend surfaces and controls with your Windows accent color
+                </div>
+              </div>
+            </div>
+            <WinUIToggleSwitch
+              label=""
+              checked={settings.monet_enabled ?? true}
+              onChange={(checked) => onUpdateSettings({ ...settings, monet_enabled: checked })}
+            />
+          </div>
         </div>
       </WinUICard>
 
-      {/* 4. Diagnostics */}
+      {/* 4. App Updates */}
+      <WinUICard title="App Updates" subtitle="Check GitHub Releases for newer NetTrack builds">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
+              {updateInfo?.available
+                ? `Update Available: v${updateInfo.latest_version}`
+                : `Installed: v${systemInfo?.app_version || '1.0.0'}`}
+            </div>
+            <div className="text-[12px] text-[var(--win-text-secondary)]">
+              {updateInfo?.available
+                ? `${updateInfo.release_name}${updateInfo.asset_name ? ` • ${updateInfo.asset_name}` : ''}`
+                : 'Check Nisarg0077/NatTrack-Rust releases on GitHub'}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <WinUIButton
+              variant="standard"
+              onClick={onCheckForUpdates}
+              disabled={isCheckingUpdate || isInstallingUpdate}
+              icon={<RefreshCw size={13} className={isCheckingUpdate ? 'animate-spin' : ''} />}
+            >
+              {isCheckingUpdate ? 'Checking...' : 'Check Updates'}
+            </WinUIButton>
+            {updateInfo?.available && (
+              <WinUIButton
+                variant="accent"
+                onClick={onInstallUpdate}
+                disabled={isInstallingUpdate}
+                icon={<Download size={13} />}
+              >
+                {isInstallingUpdate ? 'Downloading...' : 'Install Update'}
+              </WinUIButton>
+            )}
+          </div>
+        </div>
+      </WinUICard>
+
+      {/* 5. Diagnostics */}
       <WinUICard title="System Diagnostics" subtitle="Native Rust engine & OS runtime">
         <div className="divide-y divide-[var(--win-stroke)] text-[12px] -my-1">
           <div className="py-2 flex justify-between">
@@ -153,7 +238,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
           </div>
           <div className="py-2 flex justify-between">
             <span className="text-[var(--win-text-secondary)]">Engine Version</span>
-            <span className="font-medium">v{systemInfo?.app_version || '2.0.0'} (Pure Rust)</span>
+            <span className="font-medium">v{systemInfo?.app_version || '1.0.0'} (Pure Rust)</span>
           </div>
           <div className="py-2 flex justify-between items-center">
             <span className="text-[var(--win-text-secondary)] flex items-center gap-1.5">

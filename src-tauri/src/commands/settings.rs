@@ -55,7 +55,134 @@ pub fn set_window_theme(
             crate::platform::desktop::apply_native_vibrancy(&window, is_dark);
         }
     }
+    #[cfg(target_os = "android")]
+    {
+        crate::commands::android::set_android_system_bars(is_dark);
+    }
     Ok(())
+}
+
+#[derive(Debug, Serialize)]
+pub struct SystemThemeInfo {
+    pub is_dark: bool,
+    pub accent_color: Option<String>,
+    pub supports_monet: bool,
+    pub primary: Option<String>,
+    pub secondary: Option<String>,
+    pub tertiary: Option<String>,
+    pub surface: Option<String>,
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_dword(subkey: &str, value_name: &str) -> Option<u32> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ, REG_DWORD,
+    };
+
+    let subkey_w: Vec<u16> = OsStr::new(subkey).encode_wide().chain(std::iter::once(0)).collect();
+    let val_w: Vec<u16> = OsStr::new(value_name).encode_wide().chain(std::iter::once(0)).collect();
+
+    unsafe {
+        let mut hkey: HKEY = std::ptr::null_mut();
+        if RegOpenKeyExW(HKEY_CURRENT_USER, subkey_w.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+            return None;
+        }
+        let mut data: u32 = 0;
+        let mut data_len: u32 = std::mem::size_of::<u32>() as u32;
+        let mut reg_type: u32 = 0;
+        let status = RegQueryValueExW(
+            hkey,
+            val_w.as_ptr(),
+            std::ptr::null_mut(),
+            &mut reg_type,
+            &mut data as *mut u32 as *mut u8,
+            &mut data_len,
+        );
+        RegCloseKey(hkey);
+        if status == 0 && reg_type == REG_DWORD {
+            Some(data)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+pub fn windows_system_is_dark() -> bool {
+    read_windows_dword(
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "AppsUseLightTheme",
+    )
+    .map(|v| v == 0)
+    .unwrap_or(true)
+}
+
+#[tauri::command]
+pub fn get_system_theme() -> SystemThemeInfo {
+    #[cfg(target_os = "windows")]
+    {
+        let is_dark = windows_system_is_dark();
+        let abgr = read_windows_dword(r"Software\Microsoft\Windows\DWM", "AccentColor")
+            .or_else(|| {
+                read_windows_dword(
+                    r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent",
+                    "AccentColorMenu",
+                )
+            });
+        let accent_color = abgr.map(|c| {
+            let r = c & 0xFF;
+            let g = (c >> 8) & 0xFF;
+            let b = (c >> 16) & 0xFF;
+            format!("#{:02X}{:02X}{:02X}", r, g, b)
+        });
+        return SystemThemeInfo {
+            is_dark,
+            accent_color,
+            supports_monet: true,
+            primary: None,
+            secondary: None,
+            tertiary: None,
+            surface: None,
+        };
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        if let Some(raw) = crate::commands::android::get_android_system_theme_raw() {
+            let parts: Vec<&str> = raw.split('|').collect();
+            let is_dark = parts.first().map(|s| *s == "true").unwrap_or(true);
+            let non_empty = |idx: usize| -> Option<String> {
+                parts
+                    .get(idx)
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty())
+                    .map(|s| s.to_string())
+            };
+            let supports_monet = parts.get(2).map(|s| *s == "true").unwrap_or(false);
+            return SystemThemeInfo {
+                is_dark,
+                accent_color: non_empty(1),
+                supports_monet,
+                primary: non_empty(3),
+                secondary: non_empty(4),
+                tertiary: non_empty(5),
+                surface: non_empty(6),
+            };
+        }
+    }
+
+    #[allow(unreachable_code)]
+    SystemThemeInfo {
+        is_dark: true,
+        accent_color: None,
+        supports_monet: false,
+        primary: None,
+        secondary: None,
+        tertiary: None,
+        surface: None,
+    }
 }
 
 #[tauri::command]

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search, Layers, Smartphone, Cpu, X } from 'lucide-react';
 import { M3Card, M3ConnectedGroup } from './MaterialComponents';
+import { AppIcon } from '../../components/common/AppIcon';
 import { formatBytes, formatPercentage } from '../../utils/formatters';
 import type { AppUsage } from '../../types/telemetry';
 
@@ -135,23 +136,12 @@ export const MaterialApps: React.FC<MaterialAppsProps> = ({ apps, onSelectApp })
                   style={{ backgroundColor: 'var(--m3-surface-container)' }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className="w-10 h-10 rounded-[14px] flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden"
-                      style={{
-                        backgroundColor: 'var(--m3-primary-container)',
-                        color: 'var(--m3-on-primary-container)',
-                      }}
-                    >
-                      {app.icon_base64 ? (
-                        <img
-                          src={`data:image/png;base64,${app.icon_base64}`}
-                          alt={app.app_name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        app.app_name.charAt(0).toUpperCase()
-                      )}
-                    </div>
+                    <AppIcon
+                      packageName={app.package_name}
+                      appName={app.app_name}
+                      initialIcon={app.icon_base64}
+                      className="w-10 h-10 rounded-[14px] text-sm bg-[var(--m3-primary-container)] text-[var(--m3-on-primary-container)]"
+                    />
                     <div className="min-w-0">
                       <div className="text-sm font-semibold truncate">{app.app_name}</div>
                       <div

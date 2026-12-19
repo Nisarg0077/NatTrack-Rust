@@ -1,7 +1,7 @@
 {
   "name": "nettrack",
-  "version": "0.1.0",
-  "description": "NetTrack — Apple Liquid Glass Network Telemetry Application",
+  "version": "1.0.0",
+  "description": "NetTrack — High-Performance Network Telemetry Application",
   "private": true,
   "type": "module",
   "scripts": {

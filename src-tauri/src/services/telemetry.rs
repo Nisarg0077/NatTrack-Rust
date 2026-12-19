@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use nettrack_core::models::{AppUsage, DashboardPayload, DateRangeFilter, ExportFormat, ExportRecord, RealtimeSpeed, TelemetrySettings};
+use nettrack_core::models::{
+    AppUsage, DashboardPayload, DatabaseBackupRecord, DateRangeFilter, ExportFormat, ExportRecord,
+    QuotaAlertStatus, RealtimeSpeed, TelemetrySettings,
+};
 use nettrack_core::TelemetryEngine;
 use crate::errors::{AppError, AppResult};
 
@@ -89,5 +92,37 @@ impl TelemetryService {
     /// Direct access to underlying engine Arc
     pub fn inner(&self) -> Arc<TelemetryEngine> {
         self.engine.clone()
+    }
+
+    pub fn export_database(&self) -> AppResult<DatabaseBackupRecord> {
+        self.engine.export_database(None).map_err(AppError::Export)
+    }
+
+    pub fn import_database_json(&self, json_str: &str) -> AppResult<DatabaseBackupRecord> {
+        self.engine
+            .import_database_json(json_str)
+            .map_err(AppError::Storage)
+    }
+
+    pub fn list_database_backups(&self) -> Vec<DatabaseBackupRecord> {
+        self.engine.list_database_backups()
+    }
+
+    pub fn get_export_dir(&self) -> PathBuf {
+        self.engine.get_export_dir()
+    }
+
+    pub fn get_backup_dir(&self) -> PathBuf {
+        self.engine.get_backup_dir()
+    }
+
+    pub fn check_quota_alert(&self) -> Option<QuotaAlertStatus> {
+        self.engine.check_quota_alert()
+    }
+
+    pub fn delete_export_record(&self, id: &str) -> AppResult<()> {
+        self.engine
+            .delete_export_record(id)
+            .map_err(AppError::Storage)
     }
 }

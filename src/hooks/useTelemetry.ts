@@ -105,19 +105,40 @@ export function useTelemetry() {
     }
   }, []);
 
+  const prevAndroidPermsRef = useRef<AndroidPermissionsStatus | null>(null);
+
   const refreshAndroidPermissions = useCallback(async (openIfMissing = false) => {
     const perms = await TauriClient.getAndroidPermissions();
     if (perms) {
+      const prev = prevAndroidPermsRef.current;
+      prevAndroidPermsRef.current = perms;
       setAndroidPermissions(perms);
+
       if (openIfMissing && (!perms.usageStats || !perms.notifications)) {
         setShowPermissionPrompt(true);
       } else if (perms.usageStats && perms.notifications) {
         setShowPermissionPrompt(false);
       }
+
+      // Immediately reload telemetry & per-app usage when permissions transition to granted
+      const usageNewlyGranted = (!prev || !prev.usageStats) && perms.usageStats;
+      const notifNewlyGranted = (!prev || !prev.notifications) && perms.notifications;
+      if (prev && (usageNewlyGranted || notifNewlyGranted)) {
+        try {
+          const [dash, appList] = await Promise.all([
+            TauriClient.refreshTelemetry(),
+            TauriClient.getApps(filterRef.current),
+          ]);
+          setDashboard(dash);
+          setApps(appList);
+        } catch {
+          // Ignore transient refresh error
+        }
+      }
     }
   }, []);
 
-  const loadInitialData = useCallback(async () => {
+  const loadInitialData = useCallback(async (retryCount = 0) => {
     try {
       const [sys, dash, appList, history, backups, paths, userSettings, osTheme] = await Promise.all([
         TauriClient.getSystemInfo(),
@@ -161,11 +182,22 @@ export function useTelemetry() {
         })
         .catch(() => {});
     } catch (err: any) {
+      console.error('[NetTrack] loadInitialData error:', err);
+      if (retryCount < 2) {
+        setTimeout(() => {
+          loadInitialData(retryCount + 1);
+        }, 600);
+        return;
+      }
+      const errDetail =
+        err?.message ||
+        (typeof err === 'string' ? err : err ? JSON.stringify(err) : '') ||
+        'Could not connect to native engine';
       setNotification({
         id: 'init-err',
         type: 'error',
         title: 'Telemetry Initialization',
-        message: err?.message || 'Could not connect to native engine',
+        message: errDetail,
       });
     }
   }, [applyThemeClass, refreshAndroidPermissions]);
@@ -204,6 +236,21 @@ export function useTelemetry() {
       mq?.removeEventListener?.('change', onSchemeChange);
     };
   }, [systemInfo, refreshAndroidPermissions, refreshSystemTheme]);
+
+  // Poll permissions every 1.5s on Android while either permission is still missing
+  useEffect(() => {
+    if (systemInfo?.platform !== 'android') return;
+    if (androidPermissions?.usageStats && androidPermissions?.notifications) return;
+    const id = setInterval(() => {
+      refreshAndroidPermissions();
+    }, 1500);
+    return () => clearInterval(id);
+  }, [
+    systemInfo?.platform,
+    androidPermissions?.usageStats,
+    androidPermissions?.notifications,
+    refreshAndroidPermissions,
+  ]);
 
   // Real-time 1-second speed polling + periodic quota threshold check
   useEffect(() => {
@@ -396,9 +443,14 @@ export function useTelemetry() {
   );
 
   const handleExport = useCallback(
-    async (format: ExportFormat) => {
+    async (format: ExportFormat, customRange?: { start: string; end: string }) => {
       try {
-        const result = await TauriClient.exportReport(format, filter);
+        const result = await TauriClient.exportReport(
+          format,
+          filter,
+          customRange?.start,
+          customRange?.end
+        );
         let displayPath = result.file_path;
 
         if (systemInfo?.platform === 'android') {
@@ -495,6 +547,16 @@ export function useTelemetry() {
   const dismissNotification = useCallback(() => {
     setNotification(null);
   }, []);
+
+  // Auto-dismiss notifications after a readable timeout
+  useEffect(() => {
+    if (!notification) return;
+    const timeoutMs = notification.type === 'error' ? 6000 : 4000;
+    const timer = setTimeout(() => {
+      setNotification((curr) => (curr?.id === notification.id ? null : curr));
+    }, timeoutMs);
+    return () => clearTimeout(timer);
+  }, [notification]);
 
   const dismissPermissionPrompt = useCallback(() => {
     setShowPermissionPrompt(false);

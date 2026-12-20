@@ -212,7 +212,11 @@ impl TelemetryEngine {
             return None;
         }
         let limit_bytes = limit_mb.saturating_mul(1024 * 1024);
-        let threshold_pct = settings.alert_threshold_percent.unwrap_or(85) as f64;
+        let threshold_raw = settings.alert_threshold_percent.unwrap_or(85);
+        if threshold_raw == 0 {
+            return None;
+        }
+        let threshold_pct = threshold_raw as f64;
 
         let used_bytes = self.storage.get_current_month_total_bytes();
         let percent = (used_bytes as f64 / limit_bytes as f64) * 100.0;

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Wifi, ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
+import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Flame, Layers, Clock } from 'lucide-react';
 import { M3Card, M3LinearProgress } from './MaterialComponents';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
 import type { DashboardPayload } from '../../types/telemetry';
@@ -22,22 +22,76 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) =>
   const rxNum = total > 0 ? (totalRx / total) * 100 : 0;
   const txNum = total > 0 ? (totalTx / total) * 100 : 0;
 
+  const activeHoursCount = hourly.filter((b) => b > 0).length;
+  const hourlyAvg = activeHoursCount > 0 ? total / activeHoursCount : 0;
+  const topApps = (data?.top_apps || []).slice(0, 5);
+  const appsTotal = topApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
+
   const activeHour = selectedHour !== null ? selectedHour : peakHour;
   const activeBytes = hourly[activeHour] || 0;
 
+  // SVG Donut math
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const rxDash = total > 0 ? (rxNum / 100) * circumference : circumference * 0.5;
+  const txDash = total > 0 ? (txNum / 100) * circumference : 0;
+
   return (
     <div className="space-y-4">
+      {/* 0. Compact KPI Summary Grid */}
+      <div className="grid grid-cols-2 gap-2.5">
+        {[
+          {
+            label: 'Total Volume',
+            value: formatBytes(total),
+            icon: <Activity size={14} style={{ color: 'var(--m3-primary)' }} />,
+          },
+          {
+            label: 'Peak Hour',
+            value: `${formatHour(peakHour)}`,
+            sub: formatBytes(hourly[peakHour] || 0),
+            icon: <Flame size={14} style={{ color: 'var(--m3-warning)' }} />,
+          },
+          {
+            label: 'Hourly Avg',
+            value: formatBytes(hourlyAvg),
+            icon: <Layers size={14} style={{ color: 'var(--m3-success)' }} />,
+          },
+          {
+            label: 'Active Hours',
+            value: `${activeHoursCount} / 24h`,
+            icon: <Clock size={14} style={{ color: 'var(--m3-primary)' }} />,
+          },
+        ].map((item) => (
+          <M3Card key={item.label} tone="low" className="p-3.5 space-y-1">
+            <div
+              className="flex items-center justify-between text-[11px]"
+              style={{ color: 'var(--m3-on-surface-variant)' }}
+            >
+              <span>{item.label}</span>
+              {item.icon}
+            </div>
+            <div className="text-sm font-bold font-mono tabular-nums truncate">
+              {item.value}
+            </div>
+            {item.sub && (
+              <div className="text-[10px] font-mono opacity-75 truncate">{item.sub}</div>
+            )}
+          </M3Card>
+        ))}
+      </div>
+
       {/* 1. 24-Hour Expressive Pill Bar Chart */}
       <M3Card tone="low" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold">24-Hour Distribution</h3>
             <p className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
-              Tap any bar to inspect hourly volume
+              Tap any bar for volume &amp; daily share
             </p>
           </div>
           <div
-            className="px-3 py-1 rounded-full text-xs font-mono font-bold"
+            className="px-3 py-1 rounded-full text-[11px] font-mono font-bold shrink-0"
             style={{
               backgroundColor: 'var(--m3-primary-container)',
               color: 'var(--m3-on-primary-container)',
@@ -49,7 +103,7 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) =>
 
         <div className="h-44 flex items-end justify-between gap-1 pt-4">
           {hourly.map((bytes, hour) => {
-            const heightPct = Math.max(8, (bytes / maxHourBytes) * 100);
+            const heightPct = bytes > 0 ? Math.max(10, (bytes / maxHourBytes) * 100) : 5;
             const isSelected = hour === activeHour;
             return (
               <button
@@ -64,7 +118,9 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) =>
                     height: `${heightPct}%`,
                     backgroundColor: isSelected
                       ? 'var(--m3-primary)'
-                      : 'var(--m3-surface-container-highest)',
+                      : bytes > 0
+                        ? 'var(--m3-surface-container-highest)'
+                        : 'var(--m3-surface-container)',
                   }}
                 />
                 {hour % 4 === 0 && (
@@ -81,40 +137,130 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) =>
             );
           })}
         </div>
+
+        {total > 0 && (
+          <div
+            className="text-[11px] text-right font-mono"
+            style={{ color: 'var(--m3-on-surface-variant)' }}
+          >
+            Share of daily total: <strong>{formatPercentage(activeBytes, total)}</strong>
+          </div>
+        )}
       </M3Card>
 
-      {/* 2. Direction Split */}
+      {/* 2. Direction Split Donut Ring */}
       <M3Card tone="low" className="space-y-4">
         <h3 className="text-sm font-bold">Traffic Direction Split</h3>
 
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-xs">
-            <span className="flex items-center gap-1.5">
-              <ArrowDownCircle size={14} style={{ color: 'var(--m3-primary)' }} />
-              Download
-            </span>
-            <span className="font-mono font-bold tabular-nums">
-              {formatBytes(totalRx)} ({formatPercentage(totalRx, total)})
-            </span>
+        <div className="flex items-center gap-4">
+          <div className="relative w-24 h-24 shrink-0">
+            <svg viewBox="0 0 108 108" className="w-full h-full -rotate-90">
+              <circle
+                cx="54"
+                cy="54"
+                r={radius}
+                fill="none"
+                stroke="var(--m3-surface-container-highest)"
+                strokeWidth="12"
+              />
+              {total > 0 && (
+                <>
+                  <circle
+                    cx="54"
+                    cy="54"
+                    r={radius}
+                    fill="none"
+                    stroke="var(--m3-primary)"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    strokeDasharray={`${rxDash} ${circumference}`}
+                  />
+                  <circle
+                    cx="54"
+                    cy="54"
+                    r={radius}
+                    fill="none"
+                    stroke="var(--m3-success)"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    strokeDasharray={`${txDash} ${circumference}`}
+                    strokeDashoffset={-rxDash}
+                  />
+                </>
+              )}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="text-[9px] opacity-70">Total</span>
+              <span className="text-[11px] font-bold font-mono tabular-nums">
+                {formatBytes(total)}
+              </span>
+            </div>
           </div>
-          <M3LinearProgress value={rxNum} tone="primary" />
-        </div>
 
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-xs">
-            <span className="flex items-center gap-1.5">
-              <ArrowUpCircle size={14} style={{ color: 'var(--m3-success)' }} />
-              Upload
-            </span>
-            <span className="font-mono font-bold tabular-nums">
-              {formatBytes(totalTx)} ({formatPercentage(totalTx, total)})
-            </span>
+          <div className="flex-1 min-w-0 space-y-3">
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs gap-2">
+                <span className="flex items-center gap-1.5">
+                  <ArrowDownCircle size={13} style={{ color: 'var(--m3-primary)' }} />
+                  Download
+                </span>
+                <span className="font-mono font-bold tabular-nums text-[11px]">
+                  {formatBytes(totalRx)} ({formatPercentage(totalRx, total)})
+                </span>
+              </div>
+              <M3LinearProgress value={rxNum} tone="primary" />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs gap-2">
+                <span className="flex items-center gap-1.5">
+                  <ArrowUpCircle size={13} style={{ color: 'var(--m3-success)' }} />
+                  Upload
+                </span>
+                <span className="font-mono font-bold tabular-nums text-[11px]">
+                  {formatBytes(totalTx)} ({formatPercentage(totalTx, total)})
+                </span>
+              </div>
+              <M3LinearProgress value={txNum} tone="success" />
+            </div>
           </div>
-          <M3LinearProgress value={txNum} tone="success" />
         </div>
       </M3Card>
 
-      {/* 3. Network Adapters */}
+      {/* 3. Top App Usage Share */}
+      <M3Card tone="low" className="space-y-3">
+        <h3 className="text-sm font-bold">Top App Share</h3>
+        {topApps.length === 0 ? (
+          <div
+            className="py-4 text-center text-xs"
+            style={{ color: 'var(--m3-on-surface-variant)' }}
+          >
+            No per-app traffic recorded yet
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {topApps.map((app) => {
+              const pct = Math.min(100, (app.total_bytes / appsTotal) * 100);
+              return (
+                <div key={app.package_name} className="space-y-1">
+                  <div className="flex justify-between gap-2 text-xs">
+                    <span className="font-semibold truncate">{app.app_name}</span>
+                    <span
+                      className="font-mono text-[11px] shrink-0 tabular-nums"
+                      style={{ color: 'var(--m3-on-surface-variant)' }}
+                    >
+                      {formatBytes(app.total_bytes)} • {pct.toFixed(1)}%
+                    </span>
+                  </div>
+                  <M3LinearProgress value={pct} tone="primary" />
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </M3Card>
+
+      {/* 4. Network Adapters */}
       <M3Card tone="low" className="space-y-2.5">
         <h3 className="text-sm font-bold">Network Interfaces</h3>
         {(data?.interfaces || []).slice(0, 3).map((iface) => (

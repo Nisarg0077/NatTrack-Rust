@@ -44,10 +44,13 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
   const topApps = data?.top_apps.slice(0, 5) ?? [];
   const activeInterface = data?.active_interface || 'Ethernet / Wi-Fi';
 
-  const monthlyLimitBytes = (monthlyLimitMb ?? 51200) * 1024 * 1024;
-  const quotaPercent = monthlyLimitBytes > 0 ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
-  const isNearQuota = quotaPercent >= (alertThresholdPercent ?? 85);
-  const isOverQuota = quotaPercent >= 100;
+  const rawLimitMb = monthlyLimitMb ?? 51200;
+  const hasQuotaLimit = rawLimitMb > 0;
+  const monthlyLimitBytes = hasQuotaLimit ? rawLimitMb * 1024 * 1024 : 0;
+  const quotaPercent = hasQuotaLimit ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
+  const rawThreshold = alertThresholdPercent ?? 85;
+  const isOverQuota = hasQuotaLimit && quotaPercent >= 100;
+  const isNearQuota = hasQuotaLimit && rawThreshold > 0 && quotaPercent >= rawThreshold;
 
   const now = new Date();
   const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -119,25 +122,29 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
                 Monthly Data Quota
               </span>
               <span className="text-[12px] text-[var(--win-text-secondary)] ml-2">
-                {isOverQuota
-                  ? 'Quota exceeded'
-                  : isNearQuota
-                    ? `Approaching ${alertThresholdPercent}% warning threshold`
-                    : `${daysRemaining} days remaining in cycle`}
+                {!hasQuotaLimit
+                  ? 'Unlimited tracking (no cap set)'
+                  : isOverQuota
+                    ? 'Quota exceeded'
+                    : isNearQuota
+                      ? `Approaching ${rawThreshold}% warning threshold`
+                      : `${daysRemaining} days remaining in cycle`}
               </span>
             </div>
           </div>
 
           <div className="text-[12px] font-mono text-[var(--win-text-secondary)] tabular-nums">
-            <strong className="text-[var(--win-text-primary)]">{formatBytes(totalBytes)}</strong> /{' '}
-            {formatBytes(monthlyLimitBytes)} ({quotaPercent.toFixed(1)}%)
+            <strong className="text-[var(--win-text-primary)]">{formatBytes(totalBytes)}</strong>
+            {hasQuotaLimit ? ` / ${formatBytes(monthlyLimitBytes)} (${quotaPercent.toFixed(1)}%)` : ' • No Limit'}
           </div>
         </div>
 
-        <WinUIProgressBar
-          value={quotaPercent}
-          tone={isOverQuota ? 'critical' : isNearQuota ? 'warning' : 'accent'}
-        />
+        {hasQuotaLimit && (
+          <WinUIProgressBar
+            value={quotaPercent}
+            tone={isOverQuota ? 'critical' : isNearQuota ? 'warning' : 'accent'}
+          />
+        )}
       </WinUICard>
 
       {/* 3. Main 2-Pane Split: Usage Trends + Top Applications */}

@@ -14,7 +14,9 @@ class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    WebView.setWebContentsDebuggingEnabled(true)
+    if (BuildConfig.DEBUG) {
+      WebView.setWebContentsDebuggingEnabled(true)
+    }
 
     val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
       Configuration.UI_MODE_NIGHT_YES
@@ -36,6 +38,14 @@ class MainActivity : TauriActivity() {
     // Start foreground monitoring service unless explicitly disabled in settings
     val prefs = getSharedPreferences("nettrack_prefs", MODE_PRIVATE)
     if (prefs.getBoolean("bg_service_enabled", true)) {
+      NetTrackMonitorService.start(this)
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    val prefs = getSharedPreferences("nettrack_prefs", MODE_PRIVATE)
+    if (prefs.getBoolean("bg_service_enabled", true) && !NetTrackBridge.isBackgroundServiceRunning(this)) {
       NetTrackMonitorService.start(this)
     }
   }

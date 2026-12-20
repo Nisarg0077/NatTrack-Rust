@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { M3Card, M3ConnectedGroup } from './MaterialComponents';
 import { formatBytes } from '../../utils/formatters';
+import { computeRelativeDateRange, type CustomRangeUnit } from '../../utils/dateRange';
 import type {
   ExportFormat,
   DateRangeFilter,
@@ -23,7 +24,7 @@ import type {
 export interface MaterialExportProps {
   history: ExportRecord[];
   backups: DatabaseBackupRecord[];
-  onExport: (format: ExportFormat) => Promise<void>;
+  onExport: (format: ExportFormat, customRange?: { start: string; end: string }) => Promise<void>;
   onDeleteExport: (id: string, filePath: string) => Promise<void>;
   onOpenFileLocation: (filePath: string) => Promise<void>;
   onShareReport: (filePath: string, fileName: string) => Promise<void>;
@@ -44,11 +45,23 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
   filter,
 }) => {
   const [format, setFormat] = useState<ExportFormat>('xlsx');
+  const [rangeMode, setRangeMode] = useState<'preset' | 'custom'>('preset');
+  const [customUnit, setCustomUnit] = useState<CustomRangeUnit>('days');
+  const [customAmount, setCustomAmount] = useState('7');
+  const initialCustom = computeRelativeDateRange(7, 'days');
+  const [customStart, setCustomStart] = useState(initialCustom.start);
+  const [customEnd, setCustomEnd] = useState(initialCustom.end);
   const [historyFilter, setHistoryFilter] = useState<'all' | 'xlsx' | 'csv'>('all');
   const [historySearch, setHistorySearch] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const applyRelativePreset = (amount: number, unit: CustomRangeUnit) => {
+    const next = computeRelativeDateRange(amount, unit);
+    setCustomStart(next.start);
+    setCustomEnd(next.end);
+  };
 
   const filteredHistory = useMemo(() => {
     return history.filter((r) => {
@@ -65,7 +78,13 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
   const handleGenerate = async () => {
     setIsExporting(true);
     try {
-      await onExport(format);
+      if (rangeMode === 'custom' && customStart && customEnd) {
+        const start = customStart <= customEnd ? customStart : customEnd;
+        const end = customStart <= customEnd ? customEnd : customStart;
+        await onExport(format, { start, end });
+      } else {
+        await onExport(format);
+      }
     } finally {
       setIsExporting(false);
     }
@@ -108,6 +127,88 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
             { value: 'csv', label: 'CSV (.csv)', icon: <FileText size={14} /> },
           ]}
         />
+
+        <M3ConnectedGroup
+          value={rangeMode}
+          onChange={(val) => setRangeMode(val as 'preset' | 'custom')}
+          options={[
+            { value: 'preset', label: `Current (${filter})` },
+            { value: 'custom', label: 'Custom Range' },
+          ]}
+        />
+
+        {rangeMode === 'custom' && (
+          <div
+            className="p-3 rounded-[16px] space-y-2.5"
+            style={{ backgroundColor: 'var(--m3-surface-container)' }}
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={1}
+                max={365}
+                value={customAmount}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomAmount(val);
+                  const n = parseInt(val, 10);
+                  if (Number.isFinite(n) && n >= 1) {
+                    applyRelativePreset(n, customUnit);
+                  }
+                }}
+                className="w-16 px-2.5 py-1.5 rounded-xl text-xs font-mono outline-none"
+                style={{
+                  backgroundColor: 'var(--m3-surface-container-highest)',
+                  color: 'var(--m3-on-surface)',
+                }}
+              />
+              <div className="flex-1 min-w-0">
+                <M3ConnectedGroup
+                  value={customUnit}
+                  onChange={(val) => {
+                    const unit = val as CustomRangeUnit;
+                    setCustomUnit(unit);
+                    const n = parseInt(customAmount, 10);
+                    applyRelativePreset(Number.isFinite(n) && n >= 1 ? n : 1, unit);
+                  }}
+                  options={[
+                    { value: 'days', label: 'Day(s)' },
+                    { value: 'months', label: 'Mo(s)' },
+                    { value: 'years', label: 'Yr(s)' },
+                  ]}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <label className="space-y-1">
+                <span style={{ color: 'var(--m3-on-surface-variant)' }}>From</span>
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="w-full px-2 py-1.5 rounded-xl font-mono outline-none"
+                  style={{
+                    backgroundColor: 'var(--m3-surface-container-highest)',
+                    color: 'var(--m3-on-surface)',
+                  }}
+                />
+              </label>
+              <label className="space-y-1">
+                <span style={{ color: 'var(--m3-on-surface-variant)' }}>To</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="w-full px-2 py-1.5 rounded-xl font-mono outline-none"
+                  style={{
+                    backgroundColor: 'var(--m3-surface-container-highest)',
+                    color: 'var(--m3-on-surface)',
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        )}
 
         <button
           type="button"

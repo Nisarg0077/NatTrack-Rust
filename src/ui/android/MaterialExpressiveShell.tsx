@@ -181,20 +181,47 @@ export const MaterialExpressiveShell: React.FC<MaterialExpressiveShellProps> = (
       {notification && (
         <div className="fixed left-4 right-4 bottom-24 z-40 max-w-md mx-auto">
           <div
-            className="px-4 py-3 rounded-[20px] shadow-xl flex items-center justify-between gap-3 text-xs m3-tab-enter"
+            className="px-4 py-3 rounded-[20px] border shadow-2xl flex items-start justify-between gap-3 m3-tab-enter"
             style={{
-              backgroundColor: 'var(--m3-surface-container-highest)',
+              backgroundColor: 'color-mix(in srgb, var(--m3-surface-container-highest) 84%, transparent)',
+              borderColor:
+                notification.type === 'error'
+                  ? 'color-mix(in srgb, var(--m3-error) 55%, transparent)'
+                  : notification.type === 'success'
+                    ? 'color-mix(in srgb, var(--m3-success) 45%, transparent)'
+                    : 'color-mix(in srgb, var(--m3-outline-variant) 65%, transparent)',
+              backdropFilter: 'blur(16px) saturate(135%)',
+              WebkitBackdropFilter: 'blur(16px) saturate(135%)',
               color: 'var(--m3-on-surface)',
+              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.32)',
             }}
           >
-            <div className="min-w-0">
-              <div className="font-semibold">{notification.title}</div>
-              <div className="opacity-80 truncate">{notification.message}</div>
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span
+                className="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0"
+                style={{
+                  backgroundColor:
+                    notification.type === 'error'
+                      ? 'var(--m3-error)'
+                      : notification.type === 'success'
+                        ? 'var(--m3-success)'
+                        : 'var(--m3-primary)',
+                }}
+              />
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold leading-tight">{notification.title}</div>
+                <div
+                  className="text-[12px] leading-snug mt-0.5 break-words"
+                  style={{ color: 'var(--m3-on-surface-variant)' }}
+                >
+                  {notification.message}
+                </div>
+              </div>
             </div>
             <button
               type="button"
               onClick={onDismissNotification}
-              className="p-1 rounded-full opacity-70 hover:opacity-100 cursor-pointer"
+              className="p-1 rounded-full opacity-80 hover:opacity-100 shrink-0 cursor-pointer"
               aria-label="Dismiss"
             >
               <X size={16} />
@@ -208,9 +235,11 @@ export const MaterialExpressiveShell: React.FC<MaterialExpressiveShellProps> = (
         <nav
           className="pointer-events-auto relative w-full max-w-md rounded-full p-1.5 border shadow-2xl"
           style={{
-            backgroundColor: 'var(--m3-surface-container-high)',
-            borderColor: 'var(--m3-outline-variant)',
-            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.42)',
+            backgroundColor: 'color-mix(in srgb, var(--m3-surface-container-high) 78%, transparent)',
+            borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 55%, transparent)',
+            backdropFilter: 'blur(16px) saturate(135%)',
+            WebkitBackdropFilter: 'blur(16px) saturate(135%)',
+            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.36)',
           }}
           aria-label="Android Navigation"
         >

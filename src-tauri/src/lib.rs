@@ -46,6 +46,7 @@ pub fn run() {
             commands::get_android_permissions,
             commands::request_android_usage_access,
             commands::request_android_notification_permission,
+            commands::request_android_battery_optimization,
             commands::set_android_background_service,
             commands::set_android_boot_start,
             commands::save_android_public_file,

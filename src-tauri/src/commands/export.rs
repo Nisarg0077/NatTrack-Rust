@@ -14,6 +14,8 @@ pub struct StoragePathsInfo {
 pub fn export_report(
     format: String,
     filter: Option<String>,
+    custom_start: Option<String>,
+    custom_end: Option<String>,
     service: State<'_, TelemetryService>,
 ) -> AppResult<ExportRecord> {
     let fmt = match format.to_lowercase().as_str() {
@@ -24,6 +26,12 @@ pub fn export_report(
         Some("yesterday") => DateRangeFilter::Yesterday,
         Some("7d") => DateRangeFilter::Last7Days,
         Some("30d") => DateRangeFilter::Last30Days,
+        Some("custom") => match (custom_start, custom_end) {
+            (Some(start), Some(end)) if !start.is_empty() && !end.is_empty() => {
+                DateRangeFilter::Custom { start, end }
+            }
+            _ => DateRangeFilter::Today,
+        },
         _ => DateRangeFilter::Today,
     };
     service.export_report(fmt, f, None)

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { WinUICard, WinUISegmented, WinUIToggleSwitch, WinUIButton } from './WinUIComponents';
 import type {
@@ -36,6 +36,37 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
 }) => {
   const currentLimitMb = settings.monthly_data_limit_mb ?? 51200;
   const currentThreshold = settings.alert_threshold_percent ?? 85;
+  const limitPresets = [0, 10240, 25600, 51200, 102400, 204800];
+  const thresholdPresets = [0, 75, 85, 90];
+  const isCustomLimit = !limitPresets.includes(currentLimitMb);
+  const isCustomThreshold = !thresholdPresets.includes(currentThreshold);
+
+  const [showCustomLimit, setShowCustomLimit] = useState(isCustomLimit);
+  const [customLimitGb, setCustomLimitGb] = useState(
+    currentLimitMb > 0 ? String(Number((currentLimitMb / 1024).toFixed(2))) : '150'
+  );
+  const [showCustomThreshold, setShowCustomThreshold] = useState(isCustomThreshold);
+  const [customThresholdInput, setCustomThresholdInput] = useState(
+    currentThreshold > 0 ? String(currentThreshold) : '80'
+  );
+
+  const formatQuotaLabel = (mb: number) => {
+    if (mb <= 0) return 'No Limit (unlimited)';
+    const gb = mb / 1024;
+    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB / month`;
+  };
+
+  const applyCustomLimit = () => {
+    const parsed = parseFloat(customLimitGb);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    onUpdateSettings({ ...settings, monthly_data_limit_mb: Math.round(parsed * 1024) });
+  };
+
+  const applyCustomThreshold = () => {
+    const parsed = parseInt(customThresholdInput, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) return;
+    onUpdateSettings({ ...settings, alert_threshold_percent: parsed });
+  };
 
   return (
     <div className="space-y-4 max-w-4xl">
@@ -84,52 +115,107 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
       {/* 2. Monthly Data Quota & Thresholds */}
       <WinUICard title="Monthly Data Quota" subtitle="Bandwidth cap and warning threshold">
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
-                Monthly Allowance
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
+                  Monthly Allowance
+                </div>
+                <div className="text-[12px] text-[var(--win-text-secondary)]">
+                  Current limit: {formatQuotaLabel(currentLimitMb)}
+                </div>
               </div>
-              <div className="text-[12px] text-[var(--win-text-secondary)]">
-                Current limit: {Math.round(currentLimitMb / 1024)} GB / month
-              </div>
+              <WinUISegmented
+                value={showCustomLimit ? 'custom' : currentLimitMb.toString()}
+                onChange={(val) => {
+                  if (val === 'custom') {
+                    setShowCustomLimit(true);
+                    return;
+                  }
+                  setShowCustomLimit(false);
+                  onUpdateSettings({ ...settings, monthly_data_limit_mb: parseInt(val, 10) });
+                }}
+                options={[
+                  { value: '0', label: 'No Limit' },
+                  { value: '10240', label: '10 GB' },
+                  { value: '51200', label: '50 GB' },
+                  { value: '102400', label: '100 GB' },
+                  { value: 'custom', label: 'Custom' },
+                ]}
+              />
             </div>
-            <WinUISegmented
-              value={currentLimitMb.toString()}
-              onChange={(val) =>
-                onUpdateSettings({ ...settings, monthly_data_limit_mb: parseInt(val, 10) })
-              }
-              options={[
-                { value: '10240', label: '10 GB' },
-                { value: '25600', label: '25 GB' },
-                { value: '51200', label: '50 GB' },
-                { value: '102400', label: '100 GB' },
-                { value: '204800', label: '200 GB' },
-              ]}
-            />
+
+            {showCustomLimit && (
+              <div className="flex items-center justify-end gap-2">
+                <input
+                  type="number"
+                  min={0.1}
+                  step="any"
+                  value={customLimitGb}
+                  onChange={(e) => setCustomLimitGb(e.target.value)}
+                  placeholder="GB"
+                  className="w-28 px-2.5 py-1.5 rounded-lg text-[12px] bg-[var(--win-subtle)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
+                />
+                <span className="text-[12px] text-[var(--win-text-secondary)]">GB</span>
+                <WinUIButton variant="accent" onClick={applyCustomLimit}>
+                  Apply
+                </WinUIButton>
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--win-stroke)]">
-            <div>
-              <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
-                Warning Threshold
+          <div className="space-y-2.5 pt-3 border-t border-[var(--win-stroke)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
+                  Warning Threshold
+                </div>
+                <div className="text-[12px] text-[var(--win-text-secondary)]">
+                  {currentLimitMb <= 0
+                    ? 'Alerts disabled while Monthly Allowance is No Limit'
+                    : currentThreshold <= 0
+                      ? 'Quota warning alerts are turned off'
+                      : `Highlight quota bar & notify when usage exceeds ${currentThreshold}%`}
+                </div>
               </div>
-              <div className="text-[12px] text-[var(--win-text-secondary)]">
-                Highlight quota bar when usage exceeds {currentThreshold}%
-              </div>
+              <WinUISegmented
+                value={showCustomThreshold ? 'custom' : currentThreshold.toString()}
+                onChange={(val) => {
+                  if (val === 'custom') {
+                    setShowCustomThreshold(true);
+                    return;
+                  }
+                  setShowCustomThreshold(false);
+                  onUpdateSettings({ ...settings, alert_threshold_percent: parseInt(val, 10) });
+                }}
+                options={[
+                  { value: '0', label: 'Off' },
+                  { value: '75', label: '75%' },
+                  { value: '85', label: '85%' },
+                  { value: '90', label: '90%' },
+                  { value: 'custom', label: 'Custom' },
+                ]}
+              />
             </div>
-            <WinUISegmented
-              value={currentThreshold.toString()}
-              onChange={(val) =>
-                onUpdateSettings({ ...settings, alert_threshold_percent: parseInt(val, 10) })
-              }
-              options={[
-                { value: '70', label: '70%' },
-                { value: '75', label: '75%' },
-                { value: '80', label: '80%' },
-                { value: '85', label: '85%' },
-                { value: '90', label: '90%' },
-              ]}
-            />
+
+            {showCustomThreshold && (
+              <div className="flex items-center justify-end gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={customThresholdInput}
+                  onChange={(e) => setCustomThresholdInput(e.target.value)}
+                  placeholder="1-100"
+                  className="w-24 px-2.5 py-1.5 rounded-lg text-[12px] bg-[var(--win-subtle)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
+                />
+                <span className="text-[12px] text-[var(--win-text-secondary)]">%</span>
+                <WinUIButton variant="accent" onClick={applyCustomThreshold}>
+                  Apply
+                </WinUIButton>
+              </div>
+            )}
           </div>
         </div>
       </WinUICard>
@@ -237,8 +323,8 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
             </span>
           </div>
           <div className="py-2 flex justify-between">
-            <span className="text-[var(--win-text-secondary)]">Engine Version</span>
-            <span className="font-medium">v{systemInfo?.app_version || '1.0.0'} (Pure Rust)</span>
+            <span className="text-[var(--win-text-secondary)]">App Version</span>
+            <span className="font-medium">v{systemInfo?.app_version || '1.0.0'}</span>
           </div>
           <div className="py-2 flex justify-between items-center">
             <span className="text-[var(--win-text-secondary)] flex items-center gap-1.5">

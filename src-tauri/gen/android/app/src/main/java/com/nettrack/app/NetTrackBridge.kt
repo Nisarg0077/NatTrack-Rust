@@ -18,11 +18,13 @@ import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.PowerManager
 import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
 import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -116,38 +118,168 @@ object NetTrackBridge {
 
   @JvmStatic
   fun hasUsageStatsPermission(context: Context): Boolean {
-    val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-    val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-      @Suppress("DEPRECATION")
-      appOps.unsafeCheckOpNoThrow(
-        AppOpsManager.OPSTR_GET_USAGE_STATS,
-        Process.myUid(),
-        context.packageName
-      )
-    } else {
-      @Suppress("DEPRECATION")
-      appOps.checkOpNoThrow(
-        AppOpsManager.OPSTR_GET_USAGE_STATS,
-        Process.myUid(),
-        context.packageName
-      )
+    return try {
+      val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+      val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        @Suppress("DEPRECATION")
+        appOps.unsafeCheckOpNoThrow(
+          AppOpsManager.OPSTR_GET_USAGE_STATS,
+          Process.myUid(),
+          context.packageName
+        )
+      } else {
+        @Suppress("DEPRECATION")
+        appOps.checkOpNoThrow(
+          AppOpsManager.OPSTR_GET_USAGE_STATS,
+          Process.myUid(),
+          context.packageName
+        )
+      }
+      if (mode == AppOpsManager.MODE_ALLOWED) {
+        true
+      } else if (mode == AppOpsManager.MODE_DEFAULT) {
+        context.checkCallingOrSelfPermission(Manifest.permission.PACKAGE_USAGE_STATS) ==
+          PackageManager.PERMISSION_GRANTED
+      } else {
+        false
+      }
+    } catch (_: Exception) {
+      false
     }
-    return mode == AppOpsManager.MODE_ALLOWED
   }
 
   @JvmStatic
   fun hasNotificationPermission(context: Context): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-    } else {
-      true
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+          PackageManager.PERMISSION_GRANTED &&
+          NotificationManagerCompat.from(context).areNotificationsEnabled()
+      } else {
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+      }
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  /**
+   * Returns Pair(todayTotalBytes, topAppLabel) for the native background service notification.
+   */
+  @JvmStatic
+  fun getTodaySummaryForNotification(context: Context): Pair<Long, String> {
+    if (!hasUsageStatsPermission(context)) {
+      return Pair(0L, "")
+    }
+    return try {
+      val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+      val pm = context.packageManager
+      val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+      }
+      val startTime = cal.timeInMillis
+      val endTime = System.currentTimeMillis()
+      val uidMap = HashMap<Int, Long>()
+      var grandTotal = 0L
+
+      @Suppress("DEPRECATION")
+      val networkTypes = intArrayOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)
+      for (netType in networkTypes) {
+        try {
+          val stats = nsm.querySummary(netType, null, startTime, endTime)
+          val bucket = NetworkStats.Bucket()
+          while (stats.hasNextBucket()) {
+            stats.getNextBucket(bucket)
+            val uid = bucket.uid
+            if (uid < 0) continue
+            val total = bucket.rxBytes + bucket.txBytes
+            if (total <= 0) continue
+            grandTotal += total
+            uidMap[uid] = (uidMap[uid] ?: 0L) + total
+          }
+          stats.close()
+        } catch (_: Exception) {
+        }
+      }
+
+      var topUid = -1
+      var topBytes = 0L
+      for ((uid, bytes) in uidMap) {
+        if (bytes > topBytes) {
+          topBytes = bytes
+          topUid = uid
+        }
+      }
+
+      val topLabel = if (topUid >= 0) {
+        val pkgName = pm.getPackagesForUid(topUid)?.firstOrNull() ?: "uid:$topUid"
+        try {
+          val info = pm.getApplicationInfo(pkgName, 0)
+          pm.getApplicationLabel(info).toString()
+        } catch (_: Exception) {
+          when (topUid) {
+            1000 -> "Android System"
+            0 -> "Linux Kernel"
+            else -> pkgName
+          }
+        }
+      } else {
+        ""
+      }
+
+      Pair(grandTotal, topLabel)
+    } catch (_: Exception) {
+      Pair(0L, "")
     }
   }
 
   @JvmStatic
-  fun isBackgroundServiceRunning(): Boolean {
-    return NetTrackMonitorService.isRunning
+  fun isBackgroundServiceRunning(context: Context): Boolean {
+    return try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+        val active = nm.activeNotifications.any { it.id == NetTrackMonitorService.NOTIF_MONITOR_ID }
+        if (active) return true
+      }
+      val prefs = context.getSharedPreferences("nettrack_prefs", Context.MODE_PRIVATE)
+      prefs.getBoolean("bg_service_enabled", true) && NetTrackMonitorService.isRunning
+    } catch (_: Exception) {
+      NetTrackMonitorService.isRunning
+    }
+  }
+
+  @JvmStatic
+  fun isIgnoringBatteryOptimizations(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+    return try {
+      val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+      pm.isIgnoringBatteryOptimizations(context.packageName)
+    } catch (_: Exception) {
+      false
+    }
+  }
+
+  @JvmStatic
+  fun requestIgnoreBatteryOptimizations(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+    try {
+      val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+        data = Uri.parse("package:${context.packageName}")
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(intent)
+    } catch (_: Exception) {
+      try {
+        val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(fallback)
+      } catch (_: Exception) {
+      }
+    }
   }
 
   @JvmStatic

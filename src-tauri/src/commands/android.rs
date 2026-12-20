@@ -7,6 +7,7 @@ pub struct AndroidPermissionsStatus {
     pub usage_stats: bool,
     pub notifications: bool,
     pub background_service: bool,
+    pub battery_unrestricted: bool,
 }
 
 #[cfg(target_os = "android")]
@@ -76,7 +77,22 @@ pub fn get_android_permissions() -> AndroidPermissionsStatus {
                 .z()
                 .ok()?;
             let background_service = env
-                .call_static_method(&cls, "isBackgroundServiceRunning", "()Z", &[])
+                .call_static_method(
+                    &cls,
+                    "isBackgroundServiceRunning",
+                    "(Landroid/content/Context;)Z",
+                    &[JValue::Object(ctx)],
+                )
+                .ok()?
+                .z()
+                .ok()?;
+            let battery_unrestricted = env
+                .call_static_method(
+                    &cls,
+                    "isIgnoringBatteryOptimizations",
+                    "(Landroid/content/Context;)Z",
+                    &[JValue::Object(ctx)],
+                )
                 .ok()?
                 .z()
                 .ok()?;
@@ -84,6 +100,7 @@ pub fn get_android_permissions() -> AndroidPermissionsStatus {
                 usage_stats,
                 notifications,
                 background_service,
+                battery_unrestricted,
             })
         }) {
             return status;
@@ -94,7 +111,27 @@ pub fn get_android_permissions() -> AndroidPermissionsStatus {
         usage_stats: true,
         notifications: true,
         background_service: false,
+        battery_unrestricted: true,
     }
+}
+
+#[tauri::command]
+pub fn request_android_battery_optimization() -> AppResult<()> {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::JValue;
+        jni_bridge::with_bridge(|env, ctx, cls| {
+            env.call_static_method(
+                &cls,
+                "requestIgnoreBatteryOptimizations",
+                "(Landroid/content/Context;)V",
+                &[JValue::Object(ctx)],
+            )
+            .ok()?;
+            Some(())
+        });
+    }
+    Ok(())
 }
 
 #[tauri::command]

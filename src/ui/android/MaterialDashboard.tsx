@@ -41,10 +41,13 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
   const activeAppsCount = data?.top_apps.length ?? 0;
   const topApps = data?.top_apps.slice(0, 5) ?? [];
 
-  const monthlyLimitBytes = (monthlyLimitMb ?? 51200) * 1024 * 1024;
-  const quotaPercent = monthlyLimitBytes > 0 ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
-  const isNearQuota = quotaPercent >= (alertThresholdPercent ?? 85);
-  const isOverQuota = quotaPercent >= 100;
+  const rawLimitMb = monthlyLimitMb ?? 51200;
+  const hasQuotaLimit = rawLimitMb > 0;
+  const monthlyLimitBytes = hasQuotaLimit ? rawLimitMb * 1024 * 1024 : 0;
+  const quotaPercent = hasQuotaLimit ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
+  const rawThreshold = alertThresholdPercent ?? 85;
+  const isOverQuota = hasQuotaLimit && quotaPercent >= 100;
+  const isNearQuota = hasQuotaLimit && rawThreshold > 0 && quotaPercent >= rawThreshold;
 
   const formatPeakRange = (hour: number) => {
     if (hour < 0 || hour >= 24) return 'N/A';
@@ -163,11 +166,13 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
             <div>
               <div className="text-sm font-bold">Monthly Data Quota</div>
               <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
-                {isOverQuota
-                  ? 'Limit exceeded'
-                  : isNearQuota
-                    ? `Approaching ${alertThresholdPercent}% threshold`
-                    : `${quotaPercent.toFixed(1)}% of ${formatBytes(monthlyLimitBytes)}`}
+                {!hasQuotaLimit
+                  ? 'No monthly limit set'
+                  : isOverQuota
+                    ? 'Limit exceeded'
+                    : isNearQuota
+                      ? `Approaching ${rawThreshold}% threshold`
+                      : `${quotaPercent.toFixed(1)}% of ${formatBytes(monthlyLimitBytes)}`}
               </div>
             </div>
           </div>
@@ -176,10 +181,12 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
           </span>
         </div>
 
-        <M3LinearProgress
-          value={quotaPercent}
-          tone={isOverQuota ? 'error' : isNearQuota ? 'warning' : 'primary'}
-        />
+        {hasQuotaLimit && (
+          <M3LinearProgress
+            value={quotaPercent}
+            tone={isOverQuota ? 'error' : isNearQuota ? 'warning' : 'primary'}
+          />
+        )}
       </M3Card>
 
       {/* 3. Usage Trends Chart */}

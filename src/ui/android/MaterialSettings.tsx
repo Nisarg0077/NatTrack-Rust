@@ -1,5 +1,19 @@
-import React from 'react';
-import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck, Activity } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Moon,
+  Sun,
+  Monitor,
+  Download,
+  RefreshCw,
+  ShieldCheck,
+  Activity,
+  Gauge,
+  Database,
+  Bell,
+  BatteryCharging,
+  Palette,
+  Info,
+} from 'lucide-react';
 import { M3Card, M3ConnectedGroup, M3Switch } from './MaterialComponents';
 import { TauriClient } from '../../services/tauri';
 import type {
@@ -27,6 +41,74 @@ export interface MaterialSettingsProps {
   onRefreshPermissions?: () => void;
 }
 
+const SectionLabel: React.FC<{ icon: React.ReactNode; title: string }> = ({ icon, title }) => (
+  <div
+    className="flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-wider"
+    style={{ color: 'var(--m3-primary)' }}
+  >
+    {icon}
+    <span>{title}</span>
+  </div>
+);
+
+interface StatusRowProps {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  granted: boolean;
+  grantedLabel: string;
+  actionLabel: string;
+  onAction: () => void;
+}
+
+const StatusRow: React.FC<StatusRowProps> = ({
+  icon,
+  title,
+  subtitle,
+  granted,
+  grantedLabel,
+  actionLabel,
+  onAction,
+}) => (
+  <div className="flex items-center justify-between gap-3 py-2.5">
+    <div className="flex items-center gap-3 min-w-0">
+      <div
+        className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0"
+        style={{
+          backgroundColor: granted
+            ? 'var(--m3-surface-container-high)'
+            : 'var(--m3-primary-container)',
+          color: granted ? 'var(--m3-success)' : 'var(--m3-on-primary-container)',
+        }}
+      >
+        {icon}
+      </div>
+      <div className="min-w-0">
+        <div className="text-xs font-bold truncate">{title}</div>
+        <div className="text-[11px] opacity-75 truncate">{subtitle}</div>
+      </div>
+    </div>
+    <button
+      type="button"
+      onClick={onAction}
+      className="px-3 py-1.5 rounded-full text-[11px] font-bold shrink-0 m3-pressable cursor-pointer"
+      style={
+        granted
+          ? {
+              backgroundColor: 'var(--m3-surface-container-highest)',
+              color: 'var(--m3-success)',
+            }
+          : {
+              backgroundColor: 'var(--m3-primary)',
+              color: 'var(--m3-on-primary)',
+            }
+      }
+    >
+      {granted ? grantedLabel : actionLabel}
+    </button>
+  </div>
+);
+
 export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
   settings,
   onUpdateSettings,
@@ -43,271 +125,406 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
   const currentLimitMb = settings.monthly_data_limit_mb ?? 51200;
   const currentThreshold = settings.alert_threshold_percent ?? 85;
 
+  const limitPresets = [0, 10240, 51200, 102400];
+  const thresholdPresets = [0, 75, 85, 90];
+  const isCustomLimit = !limitPresets.includes(currentLimitMb);
+  const isCustomThreshold = !thresholdPresets.includes(currentThreshold);
+
+  const [showCustomLimit, setShowCustomLimit] = useState(isCustomLimit);
+  const [customLimitGb, setCustomLimitGb] = useState(
+    currentLimitMb > 0 ? String(Number((currentLimitMb / 1024).toFixed(2))) : '150'
+  );
+  const [showCustomThreshold, setShowCustomThreshold] = useState(isCustomThreshold);
+  const [customThresholdInput, setCustomThresholdInput] = useState(
+    currentThreshold > 0 ? String(currentThreshold) : '80'
+  );
+
+  const formatQuotaBadge = (mb: number) => {
+    if (mb <= 0) return 'No Limit';
+    const gb = mb / 1024;
+    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB`;
+  };
+
+  const applyCustomLimit = () => {
+    const parsed = parseFloat(customLimitGb);
+    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    onUpdateSettings({ ...settings, monthly_data_limit_mb: Math.round(parsed * 1024) });
+  };
+
+  const applyCustomThreshold = () => {
+    const parsed = parseInt(customThresholdInput, 10);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 100) return;
+    onUpdateSettings({ ...settings, alert_threshold_percent: parsed });
+  };
+
   return (
-    <div className="space-y-4">
-      {/* 0. Android Permissions & Background Service */}
-      <M3Card tone="low" className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Activity size={16} style={{ color: 'var(--m3-primary)' }} />
-          <h3 className="text-sm font-bold">Android Permissions &amp; Background Monitor</h3>
-        </div>
-
-        <div
-          className="p-3 rounded-[16px] flex items-center justify-between gap-3"
-          style={{ backgroundColor: 'var(--m3-surface-container)' }}
-        >
-          <div className="min-w-0">
-            <div className="text-xs font-bold">App Usage Access</div>
-            <div className="text-[11px] opacity-75">
-              {androidPermissions?.usageStats
-                ? 'Granted — tracking all installed apps'
-                : 'Required to track other apps on Android 10+'}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => TauriClient.requestAndroidUsageAccess()}
-            className="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 m3-pressable cursor-pointer"
-            style={
+    <div className="space-y-5 pb-4">
+      {/* 1. Permissions & Background */}
+      <section className="space-y-2">
+        <SectionLabel icon={<ShieldCheck size={13} />} title="Permissions & Background" />
+        <M3Card tone="low" className="divide-y divide-[var(--m3-outline-variant)]/35 py-2">
+          <StatusRow
+            icon={<Activity size={16} />}
+            title="App Usage Access"
+            subtitle={
               androidPermissions?.usageStats
-                ? {
-                    backgroundColor: 'var(--m3-surface-container-highest)',
-                    color: 'var(--m3-success)',
-                  }
-                : {
-                    backgroundColor: 'var(--m3-primary)',
-                    color: 'var(--m3-on-primary)',
-                  }
+                ? 'Tracking per-app data & foreground time'
+                : 'Required to track other apps'
             }
-          >
-            {androidPermissions?.usageStats ? 'Granted' : 'Grant'}
-          </button>
-        </div>
-
-        <div
-          className="p-3 rounded-[16px] flex items-center justify-between gap-3"
-          style={{ backgroundColor: 'var(--m3-surface-container)' }}
-        >
-          <div className="min-w-0">
-            <div className="text-xs font-bold">Notifications</div>
-            <div className="text-[11px] opacity-75">
-              {androidPermissions?.notifications
-                ? 'Granted — background service & quota alerts enabled'
-                : 'Needed for background monitoring & quota alerts'}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={async () => {
+            granted={Boolean(androidPermissions?.usageStats)}
+            grantedLabel="Granted"
+            actionLabel="Grant"
+            onAction={() => TauriClient.requestAndroidUsageAccess()}
+          />
+          <StatusRow
+            icon={<Bell size={16} />}
+            title="Notifications"
+            subtitle={
+              androidPermissions?.notifications
+                ? 'Live speed panel & quota alerts active'
+                : 'Required for live speed & alerts'
+            }
+            granted={Boolean(androidPermissions?.notifications)}
+            grantedLabel="Granted"
+            actionLabel="Allow"
+            onAction={async () => {
               await TauriClient.requestAndroidNotificationPermission();
               onRefreshPermissions?.();
             }}
-            className="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 m3-pressable cursor-pointer"
-            style={
-              androidPermissions?.notifications
-                ? {
-                    backgroundColor: 'var(--m3-surface-container-highest)',
-                    color: 'var(--m3-success)',
+          />
+          <StatusRow
+            icon={<BatteryCharging size={16} />}
+            title="Unrestricted Battery"
+            subtitle={
+              androidPermissions?.batteryUnrestricted
+                ? 'Survives swiping away from Recents'
+                : 'Prevents OS from stopping monitor'
+            }
+            granted={Boolean(androidPermissions?.batteryUnrestricted)}
+            grantedLabel="Allowed"
+            actionLabel="Allow"
+            onAction={async () => {
+              await TauriClient.requestAndroidBatteryOptimization();
+              onRefreshPermissions?.();
+            }}
+          />
+          <div className="pt-2.5 space-y-2">
+            <M3Switch
+              label="Background Monitoring"
+              description="Keep tracking in an isolated monitor service"
+              checked={androidPermissions?.backgroundService ?? true}
+              onChange={async (checked) => {
+                await TauriClient.setAndroidBackgroundService(checked);
+                onRefreshPermissions?.();
+              }}
+            />
+            <M3Switch
+              label="Start on Boot"
+              description="Auto-resume monitoring after device restart"
+              checked={settings.start_at_boot}
+              onChange={(checked) => onUpdateSettings({ ...settings, start_at_boot: checked })}
+            />
+          </div>
+        </M3Card>
+      </section>
+
+      {/* 2. Data Quota & Alerts */}
+      <section className="space-y-2">
+        <SectionLabel icon={<Database size={13} />} title="Data Quota & Alerts" />
+        <M3Card tone="low" className="space-y-4">
+          {/* Monthly Allowance */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold">Monthly Allowance</div>
+                <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
+                  Set a cap, choose No Limit, or enter custom GB
+                </div>
+              </div>
+              <span
+                className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shrink-0"
+                style={{
+                  backgroundColor: 'var(--m3-primary-container)',
+                  color: 'var(--m3-on-primary-container)',
+                }}
+              >
+                {formatQuotaBadge(currentLimitMb)}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto no-scrollbar">
+              <M3ConnectedGroup
+                value={showCustomLimit ? 'custom' : currentLimitMb.toString()}
+                onChange={(val) => {
+                  if (val === 'custom') {
+                    setShowCustomLimit(true);
+                    return;
                   }
-                : {
+                  setShowCustomLimit(false);
+                  onUpdateSettings({ ...settings, monthly_data_limit_mb: parseInt(val, 10) });
+                }}
+                options={[
+                  { value: '0', label: 'No Limit' },
+                  { value: '10240', label: '10 GB' },
+                  { value: '51200', label: '50 GB' },
+                  { value: '102400', label: '100 GB' },
+                  { value: 'custom', label: 'Custom' },
+                ]}
+              />
+            </div>
+
+            {showCustomLimit && (
+              <div
+                className="flex items-center gap-2 p-2.5 rounded-2xl"
+                style={{ backgroundColor: 'var(--m3-surface-container)' }}
+              >
+                <input
+                  type="number"
+                  min={0.1}
+                  step="any"
+                  value={customLimitGb}
+                  onChange={(e) => setCustomLimitGb(e.target.value)}
+                  placeholder="Enter GB"
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs font-mono outline-none"
+                  style={{
+                    backgroundColor: 'var(--m3-surface-container-highest)',
+                    color: 'var(--m3-on-surface)',
+                  }}
+                />
+                <span className="text-xs font-semibold opacity-75">GB</span>
+                <button
+                  type="button"
+                  onClick={applyCustomLimit}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-bold m3-pressable cursor-pointer"
+                  style={{
                     backgroundColor: 'var(--m3-primary)',
                     color: 'var(--m3-on-primary)',
+                  }}
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t border-[var(--m3-outline-variant)]/35 pt-4 space-y-2.5">
+            {/* Warning Alert Threshold */}
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold">Alert Threshold</div>
+                <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
+                  {currentLimitMb <= 0
+                    ? 'Disabled while allowance is No Limit'
+                    : currentThreshold <= 0
+                      ? 'Warning notifications are turned off'
+                      : `Notify when usage reaches ${currentThreshold}%`}
+                </div>
+              </div>
+              <span
+                className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold shrink-0"
+                style={{
+                  backgroundColor: 'var(--m3-secondary-container)',
+                  color: 'var(--m3-on-secondary-container)',
+                }}
+              >
+                {currentThreshold <= 0 ? 'Off' : `${currentThreshold}%`}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto no-scrollbar">
+              <M3ConnectedGroup
+                value={showCustomThreshold ? 'custom' : currentThreshold.toString()}
+                onChange={(val) => {
+                  if (val === 'custom') {
+                    setShowCustomThreshold(true);
+                    return;
                   }
+                  setShowCustomThreshold(false);
+                  onUpdateSettings({ ...settings, alert_threshold_percent: parseInt(val, 10) });
+                }}
+                options={[
+                  { value: '0', label: 'Off' },
+                  { value: '75', label: '75%' },
+                  { value: '85', label: '85%' },
+                  { value: '90', label: '90%' },
+                  { value: 'custom', label: 'Custom' },
+                ]}
+              />
+            </div>
+
+            {showCustomThreshold && (
+              <div
+                className="flex items-center gap-2 p-2.5 rounded-2xl"
+                style={{ backgroundColor: 'var(--m3-surface-container)' }}
+              >
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={customThresholdInput}
+                  onChange={(e) => setCustomThresholdInput(e.target.value)}
+                  placeholder="1-100"
+                  className="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs font-mono outline-none"
+                  style={{
+                    backgroundColor: 'var(--m3-surface-container-highest)',
+                    color: 'var(--m3-on-surface)',
+                  }}
+                />
+                <span className="text-xs font-semibold opacity-75">%</span>
+                <button
+                  type="button"
+                  onClick={applyCustomThreshold}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-bold m3-pressable cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--m3-primary)',
+                    color: 'var(--m3-on-primary)',
+                  }}
+                >
+                  Apply
+                </button>
+              </div>
+            )}
+          </div>
+        </M3Card>
+      </section>
+
+      {/* 3. Monitoring & Sampling */}
+      <section className="space-y-2">
+        <SectionLabel icon={<Gauge size={13} />} title="Monitoring & Sampling" />
+        <M3Card tone="low" className="space-y-3">
+          <div>
+            <div className="text-xs font-bold">Sampling Cadence</div>
+            <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
+              Balance live update responsiveness vs battery usage
+            </div>
+          </div>
+          <M3ConnectedGroup
+            value={settings.polling_interval_secs.toString()}
+            onChange={(val) =>
+              onUpdateSettings({ ...settings, polling_interval_secs: parseInt(val, 10) })
             }
-          >
-            {androidPermissions?.notifications ? 'Granted' : 'Allow'}
-          </button>
-        </div>
+            options={[
+              { value: '30', label: 'Fast (30s)' },
+              { value: '60', label: 'Balanced (1m)' },
+              { value: '300', label: 'Eco (5m)' },
+            ]}
+          />
+        </M3Card>
+      </section>
 
-        <M3Switch
-          label="Background Monitoring Service"
-          description="Keep tracking bandwidth when NetTrack is minimized"
-          checked={androidPermissions?.backgroundService ?? true}
-          onChange={async (checked) => {
-            await TauriClient.setAndroidBackgroundService(checked);
-            onRefreshPermissions?.();
-          }}
-        />
-      </M3Card>
-
-      {/* 1. Sampling Engine */}
-      <M3Card tone="low" className="space-y-3">
-        <div>
-          <h3 className="text-sm font-bold">Telemetry Engine</h3>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--m3-on-surface-variant)' }}>
-            Background polling cadence
-          </p>
-        </div>
-
-        <M3ConnectedGroup
-          value={settings.polling_interval_secs.toString()}
-          onChange={(val) =>
-            onUpdateSettings({ ...settings, polling_interval_secs: parseInt(val, 10) })
-          }
-          options={[
-            { value: '30', label: 'Fast (30s)' },
-            { value: '60', label: 'Balanced (1m)' },
-            { value: '300', label: 'Eco (5m)' },
-          ]}
-        />
-      </M3Card>
-
-      {/* 2. Monthly Data Quota */}
-      <M3Card tone="low" className="space-y-4">
-        <div>
+      {/* 4. Appearance & Theme */}
+      <section className="space-y-2">
+        <SectionLabel icon={<Palette size={13} />} title="Appearance & Theme" />
+        <M3Card tone="low" className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold">Monthly Data Quota</h3>
-            <span className="text-xs font-mono font-bold" style={{ color: 'var(--m3-primary)' }}>
-              {Math.round(currentLimitMb / 1024)} GB
-            </span>
+            <div>
+              <div className="text-xs font-bold">Theme Mode</div>
+              <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
+                Follow Android system theme or choose manually
+              </div>
+            </div>
+            {systemTheme?.accent_color && (
+              <span
+                className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+                style={{ backgroundColor: systemTheme.accent_color }}
+                title={`Monet Seed: ${systemTheme.accent_color}`}
+              />
+            )}
           </div>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--m3-on-surface-variant)' }}>
-            Plan allowance &amp; alert threshold
-          </p>
-        </div>
-
-        <div className="overflow-x-auto no-scrollbar">
           <M3ConnectedGroup
-            value={currentLimitMb.toString()}
-            onChange={(val) =>
-              onUpdateSettings({ ...settings, monthly_data_limit_mb: parseInt(val, 10) })
-            }
+            value={settings.theme}
+            onChange={(val) => onUpdateSettings({ ...settings, theme: val as ThemePreference })}
             options={[
-              { value: '10240', label: '10 GB' },
-              { value: '25600', label: '25 GB' },
-              { value: '51200', label: '50 GB' },
-              { value: '102400', label: '100 GB' },
+              { value: 'system', label: 'Auto', icon: <Monitor size={13} /> },
+              { value: 'dark', label: 'Dark', icon: <Moon size={13} /> },
+              { value: 'light', label: 'Light', icon: <Sun size={13} /> },
             ]}
           />
-        </div>
-
-        <div className="overflow-x-auto no-scrollbar">
-          <M3ConnectedGroup
-            value={currentThreshold.toString()}
-            onChange={(val) =>
-              onUpdateSettings({ ...settings, alert_threshold_percent: parseInt(val, 10) })
+          <M3Switch
+            label="Monet Dynamic Colors"
+            description={
+              systemTheme?.supports_monet
+                ? 'Adapt Material 3 palette to your wallpaper'
+                : 'Dynamic system color tinting (Android 12+)'
             }
-            options={[
-              { value: '75', label: '75% Alert' },
-              { value: '85', label: '85% Alert' },
-              { value: '90', label: '90% Alert' },
-            ]}
+            checked={settings.monet_enabled ?? true}
+            onChange={(checked) => onUpdateSettings({ ...settings, monet_enabled: checked })}
           />
-        </div>
-      </M3Card>
+        </M3Card>
+      </section>
 
-      {/* 3. Appearance & Monet */}
-      <M3Card tone="low" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold">Material You &amp; Theme</h3>
-          {systemTheme?.accent_color && (
-            <span
-              className="w-3.5 h-3.5 rounded-full border border-white/30"
-              style={{ backgroundColor: systemTheme.accent_color }}
-              title={`System Monet Seed: ${systemTheme.accent_color}`}
-            />
-          )}
-        </div>
-        <M3ConnectedGroup
-          value={settings.theme}
-          onChange={(val) =>
-            onUpdateSettings({ ...settings, theme: val as ThemePreference })
-          }
-          options={[
-            { value: 'system', label: 'Auto', icon: <Monitor size={13} /> },
-            { value: 'dark', label: 'Dark', icon: <Moon size={13} /> },
-            { value: 'light', label: 'Light', icon: <Sun size={13} /> },
-          ]}
-        />
-        <M3Switch
-          label="Monet Dynamic Colors"
-          description={
-            systemTheme?.supports_monet
-              ? 'Adapt Material 3 palette to your Android wallpaper'
-              : 'Dynamic system color tinting (Android 12+)'
-          }
-          checked={settings.monet_enabled ?? true}
-          onChange={(checked) => onUpdateSettings({ ...settings, monet_enabled: checked })}
-        />
-        <M3Switch
-          label="Start Telemetry on Boot"
-          description="Automatically track usage after device restart"
-          checked={settings.start_at_boot}
-          onChange={(checked) => onUpdateSettings({ ...settings, start_at_boot: checked })}
-        />
-      </M3Card>
-
-      {/* 4. App Updates */}
-      <M3Card tone="low" className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Palette size={15} style={{ color: 'var(--m3-primary)' }} />
-            <h3 className="text-sm font-bold">App Updates</h3>
+      {/* 5. Updates & About */}
+      <section className="space-y-2">
+        <SectionLabel icon={<Info size={13} />} title="Updates & About" />
+        <M3Card tone="low" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold">
+                {updateInfo?.available
+                  ? `Update Available: v${updateInfo.latest_version}`
+                  : `NetTrack v${systemInfo?.app_version || '1.0.0'}`}
+              </div>
+              <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
+                {updateInfo?.available
+                  ? `${updateInfo.asset_name || 'APK'} ready from GitHub Releases`
+                  : 'Check GitHub Releases for newer builds'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onCheckForUpdates}
+              disabled={isCheckingUpdate || isInstallingUpdate}
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 m3-pressable cursor-pointer"
+              style={{
+                backgroundColor: 'var(--m3-surface-container-high)',
+                color: 'var(--m3-on-surface)',
+              }}
+            >
+              <RefreshCw size={12} className={isCheckingUpdate ? 'animate-spin' : ''} />
+              <span>{isCheckingUpdate ? 'Checking' : 'Check'}</span>
+            </button>
           </div>
-          <span className="text-xs font-mono opacity-80">
-            v{systemInfo?.app_version || '1.0.0'}
-          </span>
-        </div>
-        <p className="text-xs" style={{ color: 'var(--m3-on-surface-variant)' }}>
-          {updateInfo?.available
-            ? `New version v${updateInfo.latest_version} available (${updateInfo.asset_name || 'APK'})`
-            : 'Check GitHub Releases for newer NetTrack APK builds'}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onCheckForUpdates}
-            disabled={isCheckingUpdate || isInstallingUpdate}
-            className="px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 m3-pressable cursor-pointer"
-            style={{
-              backgroundColor: 'var(--m3-surface-container-high)',
-              color: 'var(--m3-on-surface)',
-            }}
-          >
-            <RefreshCw size={13} className={isCheckingUpdate ? 'animate-spin' : ''} />
-            <span>{isCheckingUpdate ? 'Checking...' : 'Check Updates'}</span>
-          </button>
+
           {updateInfo?.available && (
             <button
               type="button"
               onClick={onInstallUpdate}
               disabled={isInstallingUpdate}
-              className="px-3.5 py-2 rounded-full text-xs font-semibold flex items-center gap-1.5 m3-pressable cursor-pointer"
+              className="w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-2 m3-pressable cursor-pointer"
               style={{
                 backgroundColor: 'var(--m3-primary)',
                 color: 'var(--m3-on-primary)',
               }}
             >
-              <Download size={13} />
-              <span>{isInstallingUpdate ? 'Downloading...' : 'Download & Install'}</span>
+              <Download size={14} />
+              <span>{isInstallingUpdate ? 'Downloading APK...' : 'Download & Install Update'}</span>
             </button>
           )}
-        </div>
-      </M3Card>
 
-      {/* 5. Diagnostics */}
-      <M3Card tone="low" className="space-y-2 text-xs">
-        <h3 className="text-sm font-bold mb-1">System Diagnostics</h3>
-        <div className="flex justify-between py-1.5 border-b border-[var(--m3-outline-variant)]/40">
-          <span style={{ color: 'var(--m3-on-surface-variant)' }}>Backend</span>
-          <span className="font-semibold">{systemInfo?.engine_backend || 'Android TrafficStats'}</span>
-        </div>
-        <div className="flex justify-between py-1.5 border-b border-[var(--m3-outline-variant)]/40">
-          <span style={{ color: 'var(--m3-on-surface-variant)' }}>Architecture</span>
-          <span className="font-semibold">
-            {systemInfo?.platform.toUpperCase() || 'ANDROID'} • {systemInfo?.arch || 'aarch64'}
-          </span>
-        </div>
-        <div className="flex justify-between py-1.5 items-center">
-          <span className="flex items-center gap-1.5" style={{ color: 'var(--m3-on-surface-variant)' }}>
-            <ShieldCheck size={14} style={{ color: 'var(--m3-success)' }} />
-            Privacy
-          </span>
-          <span className="font-bold" style={{ color: 'var(--m3-success)' }}>
-            100% Local (0 Cloud)
-          </span>
-        </div>
-      </M3Card>
+          <div className="pt-2 border-t border-[var(--m3-outline-variant)]/35 space-y-1.5 text-[11px]">
+            <div className="flex justify-between gap-3 py-1">
+              <span style={{ color: 'var(--m3-on-surface-variant)' }}>Backend</span>
+              <span className="font-semibold text-right truncate">
+                {systemInfo?.engine_backend || 'Android TrafficStats'}
+              </span>
+            </div>
+            <div className="flex justify-between gap-3 py-1">
+              <span style={{ color: 'var(--m3-on-surface-variant)' }}>Platform</span>
+              <span className="font-semibold font-mono">
+                {systemInfo?.platform.toUpperCase() || 'ANDROID'} • {systemInfo?.arch || 'aarch64'}
+              </span>
+            </div>
+            <div className="flex justify-between items-center gap-3 py-1">
+              <span style={{ color: 'var(--m3-on-surface-variant)' }}>Privacy</span>
+              <span className="font-bold flex items-center gap-1" style={{ color: 'var(--m3-success)' }}>
+                <ShieldCheck size={13} />
+                100% Local
+              </span>
+            </div>
+          </div>
+        </M3Card>
+      </section>
     </div>
   );
 };

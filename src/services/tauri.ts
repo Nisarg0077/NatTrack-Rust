@@ -95,7 +95,12 @@ export class TauriClient {
     return await invoke<string>('download_and_install_update', { downloadUrl, fileName });
   }
 
-  static async exportReport(format: ExportFormat, filter: DateRangeFilter = 'today'): Promise<ExportRecord> {
+  static async exportReport(
+    format: ExportFormat,
+    filter: DateRangeFilter = 'today',
+    customStart?: string,
+    customEnd?: string
+  ): Promise<ExportRecord> {
     if (!this.isTauriAvailable()) {
       return {
         id: 'mock-1',
@@ -105,10 +110,15 @@ export class TauriClient {
         created_at: new Date().toISOString(),
         size_bytes: 4096,
         record_count: 12,
-        date_range: filter,
+        date_range: customStart && customEnd ? `${customStart} to ${customEnd}` : filter,
       };
     }
-    return await invoke<ExportRecord>('export_report', { format, filter });
+    return await invoke<ExportRecord>('export_report', {
+      format,
+      filter: customStart && customEnd ? 'custom' : filter,
+      customStart: customStart ?? null,
+      customEnd: customEnd ?? null,
+    });
   }
 
   static async getExportHistory(): Promise<ExportRecord[]> {
@@ -231,6 +241,11 @@ export class TauriClient {
   static async requestAndroidNotificationPermission(): Promise<void> {
     if (!this.isTauriAvailable()) return;
     await invoke('request_android_notification_permission').catch(() => {});
+  }
+
+  static async requestAndroidBatteryOptimization(): Promise<void> {
+    if (!this.isTauriAvailable()) return;
+    await invoke('request_android_battery_optimization').catch(() => {});
   }
 
   static async setAndroidBackgroundService(enabled: boolean): Promise<void> {

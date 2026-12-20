@@ -92,9 +92,10 @@ jobs:
 
       - name: Sign Release APK for direct installation
         run: |
+          VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           APK_DIR="src-tauri/gen/android/app/build/outputs/apk/universal/release"
           UNSIGNED_APK=$(ls "$APK_DIR"/*-unsigned.apk | head -n 1)
-          SIGNED_APK="$APK_DIR/NetTrack-android-arm64-release.apk"
+          SIGNED_APK="$APK_DIR/NetTrack_${VERSION}_android-arm64-release.apk"
           keytool -genkey -v -keystore /tmp/release.keystore -storepass android -alias nettrack -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NetTrack,O=NetTrack,C=US"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" "$UNSIGNED_APK"
 
@@ -102,7 +103,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/NetTrack-android-arm64-release.apk
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/NetTrack_*_android-arm64-release.apk
 
   publish-release:
     name: Publish GitHub Release

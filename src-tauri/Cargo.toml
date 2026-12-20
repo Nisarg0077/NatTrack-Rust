@@ -1,6 +1,6 @@
 [package]
 name = "nettrack-app"
-version = "1.0.0"
+version = "1.0.1"
 description = "NetTrack — High-Performance Network Telemetry Application"
 authors = ["NetTrack Team"]
 edition = "2021"

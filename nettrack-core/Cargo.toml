@@ -1,6 +1,6 @@
 [package]
 name = "nettrack-core"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 authors = ["NetTrack Team"]
 description = "High-performance network telemetry, data usage tracking and analytics engine in Rust"

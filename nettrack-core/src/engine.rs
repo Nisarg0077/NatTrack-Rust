@@ -78,9 +78,11 @@ impl TelemetryEngine {
             .map(|i| i.name.clone())
             .or_else(|| interfaces.first().map(|i| i.name.clone()));
 
+        let monthly_total_bytes = self.storage.get_current_month_total_bytes();
         let payload = DashboardPayload {
             speed,
             daily_summary,
+            monthly_total_bytes,
             interfaces,
             active_interface,
             top_apps,

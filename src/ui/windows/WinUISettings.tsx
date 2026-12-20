@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { WinUICard, WinUISegmented, WinUIToggleSwitch, WinUIButton } from './WinUIComponents';
 import type {
@@ -49,6 +49,20 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
   const [customThresholdInput, setCustomThresholdInput] = useState(
     currentThreshold > 0 ? String(currentThreshold) : '80'
   );
+
+  useEffect(() => {
+    if (isCustomLimit) {
+      setShowCustomLimit(true);
+      setCustomLimitGb(String(Number((currentLimitMb / 1024).toFixed(2))));
+    }
+  }, [currentLimitMb, isCustomLimit]);
+
+  useEffect(() => {
+    if (isCustomThreshold) {
+      setShowCustomThreshold(true);
+      setCustomThresholdInput(String(currentThreshold));
+    }
+  }, [currentThreshold, isCustomThreshold]);
 
   const formatQuotaLabel = (mb: number) => {
     if (mb <= 0) return 'No Limit (unlimited)';

@@ -727,8 +727,81 @@ impl TelemetryStorage {
 
     /// Query aggregated application usages across a date filter
     pub fn get_app_usages(&self, filter: &DateRangeFilter) -> Vec<AppUsage> {
-        let dates = self.resolve_dates_for_filter(filter);
         let mut map: HashMap<String, AppUsage> = HashMap::new();
+
+        if let DateRangeFilter::Custom { start, end } = filter {
+            let (norm_start, norm_end) = if start <= end {
+                (start.as_str(), end.as_str())
+            } else {
+                (end.as_str(), start.as_str())
+            };
+            let today_bucket = self.today_cache.read().unwrap().clone();
+            let today_str = today_bucket.date.clone();
+
+            if let Ok(conn) = self.db.lock() {
+                if let Ok(mut stmt) = conn.prepare(
+                    "SELECT package_name, MAX(app_name), SUM(rx_bytes), SUM(tx_bytes), SUM(COALESCE(foreground_time_ms, 0))
+                     FROM app_daily_usage
+                     WHERE date BETWEEN ?1 AND ?2 AND date != ?3
+                     GROUP BY package_name",
+                ) {
+                    if let Ok(rows) = stmt.query_map(
+                        rusqlite::params![norm_start, norm_end, today_str],
+                        |row| {
+                            let pkg: String = row.get(0)?;
+                            let app_name: String = row.get(1)?;
+                            let rx: i64 = row.get(2)?;
+                            let tx: i64 = row.get(3)?;
+                            let fg: i64 = row.get(4)?;
+                            let rx_u = rx.max(0) as u64;
+                            let tx_u = tx.max(0) as u64;
+                            Ok(AppUsage {
+                                package_name: pkg,
+                                app_name,
+                                rx_bytes: rx_u,
+                                tx_bytes: tx_u,
+                                total_bytes: rx_u.saturating_add(tx_u),
+                                connection_count: 0,
+                                icon_base64: None,
+                                foreground_time_ms: if fg > 0 { Some(fg as u64) } else { None },
+                            })
+                        },
+                    ) {
+                        for item in rows.flatten() {
+                            map.insert(item.package_name.clone(), item);
+                        }
+                    }
+                }
+            }
+
+            if today_str.as_str() >= norm_start && today_str.as_str() <= norm_end {
+                for (pkg, record) in today_bucket.apps {
+                    let entry = map.entry(pkg.clone()).or_insert_with(|| AppUsage {
+                        package_name: pkg,
+                        app_name: record.app_name,
+                        rx_bytes: 0,
+                        tx_bytes: 0,
+                        total_bytes: 0,
+                        connection_count: 0,
+                        icon_base64: None,
+                        foreground_time_ms: None,
+                    });
+                    if let Some(fg) = record.foreground_time_ms {
+                        entry.foreground_time_ms =
+                            Some(entry.foreground_time_ms.unwrap_or(0).saturating_add(fg));
+                    }
+                    entry.rx_bytes = entry.rx_bytes.saturating_add(record.rx_bytes);
+                    entry.tx_bytes = entry.tx_bytes.saturating_add(record.tx_bytes);
+                    entry.total_bytes = entry.rx_bytes.saturating_add(entry.tx_bytes);
+                }
+            }
+
+            let mut list: Vec<AppUsage> = map.into_values().collect();
+            list.sort_by(|a, b| b.total_bytes.cmp(&a.total_bytes));
+            return list;
+        }
+
+        let dates = self.resolve_dates_for_filter(filter);
 
         for date in dates {
             if let Some(bucket) = self.load_day_bucket(&date) {
@@ -741,7 +814,7 @@ impl TelemetryStorage {
                         total_bytes: 0,
                         connection_count: 0,
                         icon_base64: None,
-                        foreground_time_ms: record.foreground_time_ms,
+                        foreground_time_ms: None,
                     });
                     if let Some(fg) = record.foreground_time_ms {
                         entry.foreground_time_ms = Some(entry.foreground_time_ms.unwrap_or(0).saturating_add(fg));

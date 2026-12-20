@@ -41,10 +41,11 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
   const activeAppsCount = data?.top_apps.length ?? 0;
   const topApps = data?.top_apps.slice(0, 5) ?? [];
 
+  const monthlyUsedBytes = data?.monthly_total_bytes ?? totalBytes;
   const rawLimitMb = monthlyLimitMb ?? 51200;
   const hasQuotaLimit = rawLimitMb > 0;
   const monthlyLimitBytes = hasQuotaLimit ? rawLimitMb * 1024 * 1024 : 0;
-  const quotaPercent = hasQuotaLimit ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
+  const quotaPercent = hasQuotaLimit ? Math.min(100, (monthlyUsedBytes / monthlyLimitBytes) * 100) : 0;
   const rawThreshold = alertThresholdPercent ?? 85;
   const isOverQuota = hasQuotaLimit && quotaPercent >= 100;
   const isNearQuota = hasQuotaLimit && rawThreshold > 0 && quotaPercent >= rawThreshold;
@@ -177,7 +178,7 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
             </div>
           </div>
           <span className="text-xs font-mono font-bold tabular-nums">
-            {formatBytes(totalBytes)}
+            {formatBytes(monthlyUsedBytes)}
           </span>
         </div>
 

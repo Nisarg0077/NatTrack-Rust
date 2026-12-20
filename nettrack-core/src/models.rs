@@ -163,6 +163,8 @@ impl Default for TelemetrySettings {
 pub struct DashboardPayload {
     pub speed: RealtimeSpeed,
     pub daily_summary: DailyTelemetry,
+    #[serde(default)]
+    pub monthly_total_bytes: u64,
     pub interfaces: Vec<NetworkInterfaceStats>,
     pub active_interface: Option<String>,
     pub top_apps: Vec<AppUsage>,

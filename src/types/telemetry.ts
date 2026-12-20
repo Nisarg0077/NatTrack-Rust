@@ -98,6 +98,7 @@ export interface AppUpdateInfo {
 export interface DashboardPayload {
   speed: RealtimeSpeed;
   daily_summary: DailyTelemetry;
+  monthly_total_bytes?: number;
   interfaces: NetworkInterfaceStats[];
   active_interface?: string | null;
   top_apps: AppUsage[];

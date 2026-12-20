@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { TauriClient } from '../services/tauri';
 import { applyMonetTheme } from '../theme/themeEngine';
 import { checkGitHubReleaseUpdate } from '../services/updater';
-import { formatBitsPerSec, formatBytes } from '../utils/formatters';
+import { formatBytes } from '../utils/formatters';
 import type {
   DashboardPayload,
   AppUsage,
@@ -263,25 +263,6 @@ export function useTelemetry() {
         setTxHistory((prev) => [...prev.slice(-20), speed.current_tx_bps]);
 
         tickCount += 1;
-        if (systemInfo?.platform === 'android' && tickCount % 2 === 0) {
-          const rx = formatBitsPerSec(speed.current_rx_bps);
-          const tx = formatBitsPerSec(speed.current_tx_bps);
-          const title = `↓ ${rx.value} ${rx.unit}  •  ↑ ${tx.value} ${tx.unit}`;
-          const latestDash = dashboardRef.current;
-          const todayTotal = formatBytes(latestDash?.daily_summary.total_combined_bytes ?? 0);
-          const topApp = latestDash?.top_apps?.[0];
-          const summary = topApp
-            ? `Today: ${todayTotal} • Top: ${topApp.app_name}`
-            : `Today: ${todayTotal}`;
-          const expanded = [
-            `Download: ${rx.value} ${rx.unit}  |  Upload: ${tx.value} ${tx.unit}`,
-            `Today's Usage: ${todayTotal}`,
-            topApp ? `Top App: ${topApp.app_name} (${formatBytes(topApp.total_bytes)})` : '',
-          ]
-            .filter(Boolean)
-            .join('\n');
-          TauriClient.updateAndroidNotificationTelemetry(title, summary, expanded);
-        }
 
         if (tickCount % 10 === 0) {
           const alert = await TauriClient.checkQuotaAlert();

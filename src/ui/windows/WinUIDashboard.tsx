@@ -44,10 +44,11 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
   const topApps = data?.top_apps.slice(0, 5) ?? [];
   const activeInterface = data?.active_interface || 'Ethernet / Wi-Fi';
 
+  const monthlyUsedBytes = data?.monthly_total_bytes ?? totalBytes;
   const rawLimitMb = monthlyLimitMb ?? 51200;
   const hasQuotaLimit = rawLimitMb > 0;
   const monthlyLimitBytes = hasQuotaLimit ? rawLimitMb * 1024 * 1024 : 0;
-  const quotaPercent = hasQuotaLimit ? Math.min(100, (totalBytes / monthlyLimitBytes) * 100) : 0;
+  const quotaPercent = hasQuotaLimit ? Math.min(100, (monthlyUsedBytes / monthlyLimitBytes) * 100) : 0;
   const rawThreshold = alertThresholdPercent ?? 85;
   const isOverQuota = hasQuotaLimit && quotaPercent >= 100;
   const isNearQuota = hasQuotaLimit && rawThreshold > 0 && quotaPercent >= rawThreshold;
@@ -134,7 +135,7 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
           </div>
 
           <div className="text-[12px] font-mono text-[var(--win-text-secondary)] tabular-nums">
-            <strong className="text-[var(--win-text-primary)]">{formatBytes(totalBytes)}</strong>
+            <strong className="text-[var(--win-text-primary)]">{formatBytes(monthlyUsedBytes)}</strong>
             {hasQuotaLimit ? ` / ${formatBytes(monthlyLimitBytes)} (${quotaPercent.toFixed(1)}%)` : ' • No Limit'}
           </div>
         </div>

@@ -343,7 +343,7 @@ object NetTrackBridge {
   @JvmStatic
   fun setBackgroundServiceEnabled(context: Context, enabled: Boolean) {
     val prefs = context.getSharedPreferences("nettrack_prefs", Context.MODE_PRIVATE)
-    prefs.edit().putBoolean("bg_service_enabled", enabled).apply()
+    prefs.edit().putBoolean("bg_service_enabled", enabled).commit()
     if (enabled) {
       NetTrackMonitorService.start(context)
     } else {

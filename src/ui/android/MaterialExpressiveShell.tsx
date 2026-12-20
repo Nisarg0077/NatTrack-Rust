@@ -179,7 +179,7 @@ export const MaterialExpressiveShell: React.FC<MaterialExpressiveShellProps> = (
 
       {/* 4. M3 Snackbar Notification */}
       {notification && (
-        <div className="fixed left-4 right-4 bottom-24 z-40 max-w-md mx-auto">
+        <div className="fixed left-4 right-4 bottom-40 z-40 max-w-md mx-auto">
           <div
             className="px-4 py-3 rounded-[20px] border shadow-2xl flex items-start justify-between gap-3 m3-tab-enter"
             style={{

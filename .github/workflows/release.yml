@@ -91,13 +91,33 @@ jobs:
         run: npx tauri android build --apk --target aarch64
 
       - name: Sign Release APK for direct installation
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
           APK_DIR="src-tauri/gen/android/app/build/outputs/apk/universal/release"
           UNSIGNED_APK=$(ls "$APK_DIR"/*-unsigned.apk | head -n 1)
           SIGNED_APK="$APK_DIR/NetTrack_${VERSION}_android-arm64-release.apk"
-          keytool -genkey -v -keystore /tmp/release.keystore -storepass android -alias nettrack -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NetTrack,O=NetTrack,C=US"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" "$UNSIGNED_APK"
+
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/release.jks
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+              --ks /tmp/release.jks \
+              --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
+              --ks-key-alias "$ANDROID_KEY_ALIAS" \
+              --key-pass "env:ANDROID_KEY_PASSWORD" \
+              --out "$SIGNED_APK" \
+              "$UNSIGNED_APK"
+            rm -f /tmp/release.jks
+          else
+            echo "::warning::Android signing secrets not set; generating temporary keystore (in-place updates will not work across releases)."
+            keytool -genkey -v -keystore /tmp/release.keystore -storepass android -alias nettrack -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=NetTrack,O=NetTrack,C=US"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" "$UNSIGNED_APK"
+            rm -f /tmp/release.keystore
+          fi
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4

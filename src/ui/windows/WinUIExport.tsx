@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { WinUICard, WinUIButton, WinUISegmented } from './WinUIComponents';
 import { formatBytes } from '../../utils/formatters';
-import { computeRelativeDateRange, type CustomRangeUnit } from '../../utils/dateRange';
+import {
+  CustomDateRangePicker,
+  useCustomDateRange,
+} from '../../components/common/CustomDateRangePicker';
+import type { CustomRangeUnit } from '../../utils/dateRange';
 import type {
   ExportFormat,
   DateRangeFilter,
@@ -48,23 +52,13 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
   filter,
 }) => {
   const [format, setFormat] = useState<ExportFormat>('xlsx');
-  const [rangeMode, setRangeMode] = useState<'preset' | 'custom'>('preset');
-  const [customUnit, setCustomUnit] = useState<CustomRangeUnit>('days');
-  const [customAmount, setCustomAmount] = useState('7');
-  const initialCustom = computeRelativeDateRange(7, 'days');
-  const [customStart, setCustomStart] = useState(initialCustom.start);
-  const [customEnd, setCustomEnd] = useState(initialCustom.end);
+  const customRange = useCustomDateRange(7, 'days');
+  const { rangeMode, setRangeMode, customStart, customEnd } = customRange;
   const [historyFilter, setHistoryFilter] = useState<'all' | 'xlsx' | 'csv'>('all');
   const [historySearch, setHistorySearch] = useState('');
   const [isExporting, setIsExporting] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const applyRelativePreset = (amount: number, unit: CustomRangeUnit) => {
-    const next = computeRelativeDateRange(amount, unit);
-    setCustomStart(next.start);
-    setCustomEnd(next.end);
-  };
 
   const filteredHistory = useMemo(() => {
     return history.filter((r) => {
@@ -81,13 +75,7 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
   const handleGenerate = async () => {
     setIsExporting(true);
     try {
-      if (rangeMode === 'custom' && customStart && customEnd) {
-        const start = customStart <= customEnd ? customStart : customEnd;
-        const end = customStart <= customEnd ? customEnd : customStart;
-        await onExport(format, { start, end });
-      } else {
-        await onExport(format);
-      }
+      await onExport(format, customRange.resolveCustomRange());
     } finally {
       setIsExporting(false);
     }
@@ -151,59 +139,21 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
           </div>
 
           {rangeMode === 'custom' && (
-            <div className="p-3 rounded-xl bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={customAmount}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setCustomAmount(val);
-                    const n = parseInt(val, 10);
-                    if (Number.isFinite(n) && n >= 1) {
-                      applyRelativePreset(n, customUnit);
-                    }
-                  }}
-                  className="w-20 px-2.5 py-1.5 rounded-lg text-[12px] font-mono bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
-                />
+            <CustomDateRangePicker
+              variant="windows"
+              state={customRange}
+              renderUnitControl={(value, onChange) => (
                 <WinUISegmented
-                  value={customUnit}
-                  onChange={(val) => {
-                    const unit = val as CustomRangeUnit;
-                    setCustomUnit(unit);
-                    const n = parseInt(customAmount, 10);
-                    applyRelativePreset(Number.isFinite(n) && n >= 1 ? n : 1, unit);
-                  }}
+                  value={value}
+                  onChange={(val) => onChange(val as CustomRangeUnit)}
                   options={[
                     { value: 'days', label: 'Day(s)' },
                     { value: 'months', label: 'Month(s)' },
                     { value: 'years', label: 'Year(s)' },
                   ]}
                 />
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                <label className="flex items-center gap-1.5 text-[var(--win-text-secondary)]">
-                  <span>From</span>
-                  <input
-                    type="date"
-                    value={customStart}
-                    onChange={(e) => setCustomStart(e.target.value)}
-                    className="px-2 py-1 rounded-lg bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] font-mono outline-none"
-                  />
-                </label>
-                <label className="flex items-center gap-1.5 text-[var(--win-text-secondary)]">
-                  <span>To</span>
-                  <input
-                    type="date"
-                    value={customEnd}
-                    onChange={(e) => setCustomEnd(e.target.value)}
-                    className="px-2 py-1 rounded-lg bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] font-mono outline-none"
-                  />
-                </label>
-              </div>
-            </div>
+              )}
+            />
           )}
 
           <div className="flex items-center justify-between pt-2 border-t border-[var(--win-stroke)]">

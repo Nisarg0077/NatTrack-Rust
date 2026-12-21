@@ -133,4 +133,8 @@ impl TelemetryService {
     pub fn get_schema_version(&self) -> i64 {
         self.engine.get_schema_version()
     }
+
+    pub fn get_data_dir(&self) -> PathBuf {
+        self.engine.get_data_dir()
+    }
 }

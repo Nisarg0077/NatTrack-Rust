@@ -77,7 +77,13 @@ export default function App() {
           {currentTab === 'apps' && (
             <MaterialApps apps={telemetry.apps} onSelectApp={telemetry.setSelectedApp} />
           )}
-          {currentTab === 'analytics' && <MaterialAnalytics data={telemetry.dashboard} />}
+          {currentTab === 'analytics' && (
+            <MaterialAnalytics
+              data={telemetry.dashboard}
+              apps={telemetry.apps}
+              filter={telemetry.filter}
+            />
+          )}
           {currentTab === 'export' && (
             <MaterialExport
               history={telemetry.exportHistory}
@@ -155,7 +161,13 @@ export default function App() {
         {currentTab === 'apps' && (
           <WinUIApps apps={telemetry.apps} onSelectApp={telemetry.setSelectedApp} />
         )}
-        {currentTab === 'analytics' && <WinUIAnalytics data={telemetry.dashboard} />}
+        {currentTab === 'analytics' && (
+          <WinUIAnalytics
+            data={telemetry.dashboard}
+            apps={telemetry.apps}
+            filter={telemetry.filter}
+          />
+        )}
         {currentTab === 'export' && (
           <WinUIExport
             history={telemetry.exportHistory}

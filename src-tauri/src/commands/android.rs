@@ -404,6 +404,32 @@ pub fn open_android_downloads() -> AppResult<()> {
     Ok(())
 }
 
+pub fn delete_android_public_file(
+    #[allow(unused_variables)] file_name: String,
+    #[allow(unused_variables)] sub_folder: String,
+) {
+    #[cfg(target_os = "android")]
+    {
+        use jni::objects::JValue;
+        jni_bridge::with_bridge(|env, ctx, cls| {
+            let j_name = env.new_string(&file_name).ok()?;
+            let j_sub = env.new_string(&sub_folder).ok()?;
+            env.call_static_method(
+                &cls,
+                "deletePublicFile",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;)Z",
+                &[
+                    JValue::Object(ctx),
+                    JValue::Object(&j_name),
+                    JValue::Object(&j_sub),
+                ],
+            )
+            .ok()?;
+            Some(())
+        });
+    }
+}
+
 pub fn set_android_system_bars(#[allow(unused_variables)] is_dark: bool) {
     #[cfg(target_os = "android")]
     {

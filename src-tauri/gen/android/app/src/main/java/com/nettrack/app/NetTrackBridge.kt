@@ -561,6 +561,42 @@ object NetTrackBridge {
     }
   }
 
+  /**
+   * Deletes matching public copies from Download/NetTrack/<subFolder> and Documents/NetTrack/<subFolder>.
+   */
+  @JvmStatic
+  fun deletePublicFile(context: Context, fileName: String, subFolder: String): Boolean {
+    var deletedAny = false
+    val targets = listOf(
+      Pair(Environment.DIRECTORY_DOWNLOADS, true),
+      Pair(Environment.DIRECTORY_DOCUMENTS, false)
+    )
+    for ((baseDir, isDownloads) in targets) {
+      try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          val resolver = context.contentResolver
+          val relativePath = "$baseDir/NetTrack/$subFolder/"
+          val uri = if (isDownloads) {
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI
+          } else {
+            MediaStore.Files.getContentUri("external")
+          }
+          val selection =
+            "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
+          val count = resolver.delete(uri, selection, arrayOf(fileName, relativePath))
+          if (count > 0) deletedAny = true
+        } else {
+          @Suppress("DEPRECATION")
+          val root = Environment.getExternalStoragePublicDirectory(baseDir)
+          val file = File(File(root, "NetTrack/$subFolder"), fileName)
+          if (file.exists() && file.delete()) deletedAny = true
+        }
+      } catch (_: Exception) {
+      }
+    }
+    return deletedAny
+  }
+
   private fun colorToHex(color: Int): String {
     return String.format("#%06X", 0xFFFFFF and color)
   }

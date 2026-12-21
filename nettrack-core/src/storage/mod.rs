@@ -126,9 +126,12 @@ impl TelemetryStorage {
         })
     }
 
+    const CURRENT_SCHEMA_VERSION: i64 = 1;
+
     fn init_db_schema(conn: &Connection) -> Result<(), String> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;
              CREATE TABLE IF NOT EXISTS daily_buckets (
                  date TEXT PRIMARY KEY,
                  total_rx_bytes INTEGER NOT NULL,
@@ -148,7 +151,28 @@ impl TelemetryStorage {
                  PRIMARY KEY (date, package_name)
              );",
         )
-        .map_err(|e| format!("SQLite schema init failed: {}", e))
+        .map_err(|e| format!("SQLite schema init failed: {}", e))?;
+
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap_or(0);
+        if version < Self::CURRENT_SCHEMA_VERSION {
+            conn.execute_batch(&format!(
+                "PRAGMA user_version = {};",
+                Self::CURRENT_SCHEMA_VERSION
+            ))
+            .map_err(|e| format!("SQLite schema version update failed: {}", e))?;
+        }
+        Ok(())
+    }
+
+    /// Return the current SQLite schema user_version
+    pub fn get_schema_version(&self) -> i64 {
+        let Ok(conn) = self.db.lock() else {
+            return 0;
+        };
+        conn.query_row("PRAGMA user_version", [], |row| row.get(0))
+            .unwrap_or(0)
     }
 
     fn migrate_json_days_to_db(data_dir: &Path, db: &Mutex<Connection>) {

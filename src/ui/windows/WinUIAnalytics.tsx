@@ -2,30 +2,50 @@ import React, { useState } from 'react';
 import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Clock, Flame, Layers } from 'lucide-react';
 import { WinUICard, WinUIProgressBar } from './WinUIComponents';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
-import type { DashboardPayload } from '../../types/telemetry';
+import type { AppUsage, DashboardPayload, DateRangeFilter } from '../../types/telemetry';
 
 export interface WinUIAnalyticsProps {
   data: DashboardPayload | null;
+  apps?: AppUsage[];
+  filter?: DateRangeFilter;
 }
 
-export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({ data }) => {
+const FILTER_LABELS: Record<DateRangeFilter, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+};
+
+export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
+  data,
+  apps,
+  filter = 'today',
+}) => {
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
 
   const hourly = data?.daily_summary.hourly_distribution || new Array(24).fill(0);
   const maxHourBytes = Math.max(...hourly, 1);
   const peakHour = data?.daily_summary.peak_hour ?? 0;
 
-  const totalRx = data?.daily_summary.total_rx_bytes || 0;
-  const totalTx = data?.daily_summary.total_tx_bytes || 0;
+  const isToday = filter === 'today';
+  const filteredApps = apps ?? data?.top_apps ?? [];
+  const totalRx = isToday
+    ? data?.daily_summary.total_rx_bytes || 0
+    : filteredApps.reduce((acc, a) => acc + a.rx_bytes, 0);
+  const totalTx = isToday
+    ? data?.daily_summary.total_tx_bytes || 0
+    : filteredApps.reduce((acc, a) => acc + a.tx_bytes, 0);
   const total = totalRx + totalTx;
 
   const rxNum = total > 0 ? (totalRx / total) * 100 : 0;
   const txNum = total > 0 ? (totalTx / total) * 100 : 0;
 
   const activeHoursCount = hourly.filter((b) => b > 0).length;
-  const hourlyAvg = activeHoursCount > 0 ? total / activeHoursCount : 0;
-  const topApps = (data?.top_apps || []).slice(0, 6);
+  const hourlyAvg = activeHoursCount > 0 ? (data?.daily_summary.total_combined_bytes || 0) / activeHoursCount : 0;
+  const topApps = filteredApps.slice(0, 6);
   const appsTotal = topApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
+  const periodLabel = FILTER_LABELS[filter] || 'Today';
 
   const activeHourIndex = hoveredHour !== null ? hoveredHour : peakHour;
   const activeHourBytes = hourly[activeHourIndex] || 0;
@@ -149,7 +169,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({ data }) => {
 
       {/* 2. Direction Split Donut + Top App Share */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <WinUICard title="Traffic Direction Split" subtitle="Inbound download vs outbound upload">
+        <WinUICard title="Traffic Direction Split" subtitle={`Inbound vs outbound (${periodLabel})`}>
           <div className="flex flex-col sm:flex-row items-center gap-5 mt-1">
             <div className="relative w-28 h-28 shrink-0">
               <svg viewBox="0 0 112 112" className="w-full h-full -rotate-90">
@@ -225,7 +245,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({ data }) => {
           </div>
         </WinUICard>
 
-        <WinUICard title="Top App Usage Share" subtitle="Relative bandwidth distribution by app">
+        <WinUICard title="Top App Usage Share" subtitle={`Bandwidth share by app (${periodLabel})`}>
           {topApps.length === 0 ? (
             <div className="py-8 text-center text-[12px] text-[var(--win-text-tertiary)]">
               No per-app traffic recorded yet

@@ -626,30 +626,128 @@ impl TelemetryStorage {
         })
     }
 
-    /// Import and restore a full database backup from JSON content
+    /// Import and restore a full database backup from JSON content.
+    /// Validates schema version, dates, and duplicates before modifying any state,
+    /// and writes all day buckets inside a single SQLite transaction.
     pub fn import_database_from_json(&self, json_str: &str) -> Result<DatabaseBackupRecord, String> {
-        let bundle: DatabaseBackupBundle = serde_json::from_str(json_str)
+        if json_str.trim().is_empty() {
+            return Err("Backup file is empty".to_string());
+        }
+
+        let mut bundle: DatabaseBackupBundle = serde_json::from_str(json_str)
             .map_err(|e| format!("Invalid NetTrack database backup JSON: {}", e))?;
 
-        // 1. Restore settings and export history
+        // 1. Validate backup format version
+        let max_version = Self::CURRENT_SCHEMA_VERSION as u32;
+        if bundle.version == 0 || bundle.version > max_version {
+            return Err(format!(
+                "Unsupported backup schema version {} (supported: 1..={})",
+                bundle.version, max_version
+            ));
+        }
+
+        // 2. Validate dates, duplicates, and compute record counts before touching DB/state
+        let mut seen_dates = std::collections::HashSet::with_capacity(bundle.days.len());
+        let mut apps_count = 0usize;
+        for day in &bundle.days {
+            if NaiveDate::parse_from_str(&day.date, "%Y-%m-%d").is_err() {
+                return Err(format!(
+                    "Invalid date '{}' in backup (expected YYYY-MM-DD)",
+                    day.date
+                ));
+            }
+            if !seen_dates.insert(&day.date) {
+                return Err(format!(
+                    "Duplicate date '{}' found in backup",
+                    day.date
+                ));
+            }
+            apps_count = apps_count.saturating_add(day.apps.len());
+        }
+
+        // 3. Clamp polling interval to a safe range so imported settings cannot stall the worker
+        if bundle.state.settings.polling_interval_secs == 0 {
+            bundle.state.settings.polling_interval_secs = 60;
+        } else if bundle.state.settings.polling_interval_secs > 3600 {
+            bundle.state.settings.polling_interval_secs = 3600;
+        }
+
+        // 4. Write all day buckets atomically in a single SQLite transaction
+        {
+            let mut conn = self.db.lock().map_err(|e| e.to_string())?;
+            let tx = conn.transaction().map_err(|e| e.to_string())?;
+
+            for day in &bundle.days {
+                let hourly_rx_json =
+                    serde_json::to_string(&day.hourly_rx).unwrap_or_else(|_| "[]".into());
+                let hourly_tx_json =
+                    serde_json::to_string(&day.hourly_tx).unwrap_or_else(|_| "[]".into());
+
+                tx.execute(
+                    "INSERT INTO daily_buckets (date, total_rx_bytes, total_tx_bytes, hourly_rx, hourly_tx)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     ON CONFLICT(date) DO UPDATE SET
+                       total_rx_bytes = excluded.total_rx_bytes,
+                       total_tx_bytes = excluded.total_tx_bytes,
+                       hourly_rx = excluded.hourly_rx,
+                       hourly_tx = excluded.hourly_tx",
+                    params![
+                        day.date,
+                        day.total_rx_bytes as i64,
+                        day.total_tx_bytes as i64,
+                        hourly_rx_json,
+                        hourly_tx_json
+                    ],
+                )
+                .map_err(|e| format!("Failed restoring bucket '{}': {}", day.date, e))?;
+
+                for app in day.apps.values() {
+                    tx.execute(
+                        "INSERT INTO app_daily_usage
+                            (date, package_name, app_name, rx_bytes, tx_bytes, total_bytes, last_seen_millis, foreground_time_ms)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                         ON CONFLICT(date, package_name) DO UPDATE SET
+                           app_name = excluded.app_name,
+                           rx_bytes = excluded.rx_bytes,
+                           tx_bytes = excluded.tx_bytes,
+                           total_bytes = excluded.total_bytes,
+                           last_seen_millis = excluded.last_seen_millis,
+                           foreground_time_ms = COALESCE(excluded.foreground_time_ms, app_daily_usage.foreground_time_ms)",
+                        params![
+                            day.date,
+                            app.package_name,
+                            app.app_name,
+                            app.rx_bytes as i64,
+                            app.tx_bytes as i64,
+                            app.total_bytes as i64,
+                            app.last_seen_millis,
+                            app.foreground_time_ms.map(|v| v as i64)
+                        ],
+                    )
+                    .map_err(|e| {
+                        format!(
+                            "Failed restoring app '{}' on '{}': {}",
+                            app.package_name, day.date, e
+                        )
+                    })?;
+                }
+            }
+
+            tx.commit()
+                .map_err(|e| format!("Failed committing restored backup transaction: {}", e))?;
+        }
+
+        // 5. Commit settings/export history and refresh today_cache after DB commit succeeds
         {
             let mut state = self.state.write().map_err(|e| e.to_string())?;
             *state = bundle.state.clone();
         }
         self.save_state()?;
 
-        // 2. Restore each day bucket
         let today_str = Local::now().format("%Y-%m-%d").to_string();
-        let mut apps_count = 0usize;
-
-        for day in &bundle.days {
-            apps_count = apps_count.saturating_add(day.apps.len());
-            Self::save_bucket_to_db(&self.db, day)?;
-
-            if day.date == today_str {
-                if let Ok(mut today) = self.today_cache.write() {
-                    *today = day.clone();
-                }
+        if let Some(today_day) = bundle.days.iter().find(|d| d.date == today_str) {
+            if let Ok(mut today) = self.today_cache.write() {
+                *today = today_day.clone();
             }
         }
 

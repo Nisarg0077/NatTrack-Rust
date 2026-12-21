@@ -35,35 +35,42 @@ impl RateEstimator {
         if let Some(prev_time) = self.last_time {
             let dt = (now - prev_time).as_secs_f64();
             if dt > 0.05 {
-                let delta_rx = if total_rx >= self.last_rx_bytes {
-                    total_rx - self.last_rx_bytes
+                // On long pauses (e.g. wake from sleep) or counter resets, reset baseline
+                // instead of injecting a bogus spike into EMA or peak throughput.
+                let counter_reset = total_rx < self.last_rx_bytes || total_tx < self.last_tx_bytes;
+                if dt > 10.0 || counter_reset {
+                    self.current_rx_bps = 0.0;
+                    self.current_tx_bps = 0.0;
+                    self.last_time = Some(now);
+                    self.last_rx_bytes = total_rx;
+                    self.last_tx_bytes = total_tx;
                 } else {
-                    total_rx
-                };
+                    let delta_rx = total_rx - self.last_rx_bytes;
+                    let delta_tx = total_tx - self.last_tx_bytes;
 
-                let delta_tx = if total_tx >= self.last_tx_bytes {
-                    total_tx - self.last_tx_bytes
-                } else {
-                    total_tx
-                };
+                    let instant_rx_bps = delta_rx as f64 / dt;
+                    let instant_tx_bps = delta_tx as f64 / dt;
 
-                let instant_rx_bps = delta_rx as f64 / dt;
-                let instant_tx_bps = delta_tx as f64 / dt;
+                    // Time-normalized EMA factor: equals self.alpha when dt == 1.0s
+                    let tau = -1.0 / (1.0 - self.alpha.min(0.999)).ln();
+                    let alpha_eff = (1.0 - (-dt / tau).exp()).clamp(0.01, 1.0);
 
-                // Exponential Moving Average filter
-                self.current_rx_bps = (self.alpha * instant_rx_bps) + ((1.0 - self.alpha) * self.current_rx_bps);
-                self.current_tx_bps = (self.alpha * instant_tx_bps) + ((1.0 - self.alpha) * self.current_tx_bps);
+                    self.current_rx_bps =
+                        (alpha_eff * instant_rx_bps) + ((1.0 - alpha_eff) * self.current_rx_bps);
+                    self.current_tx_bps =
+                        (alpha_eff * instant_tx_bps) + ((1.0 - alpha_eff) * self.current_tx_bps);
 
-                if self.current_rx_bps > self.peak_rx_bps {
-                    self.peak_rx_bps = self.current_rx_bps;
+                    if self.current_rx_bps > self.peak_rx_bps {
+                        self.peak_rx_bps = self.current_rx_bps;
+                    }
+                    if self.current_tx_bps > self.peak_tx_bps {
+                        self.peak_tx_bps = self.current_tx_bps;
+                    }
+
+                    self.last_time = Some(now);
+                    self.last_rx_bytes = total_rx;
+                    self.last_tx_bytes = total_tx;
                 }
-                if self.current_tx_bps > self.peak_tx_bps {
-                    self.peak_tx_bps = self.current_tx_bps;
-                }
-
-                self.last_time = Some(now);
-                self.last_rx_bytes = total_rx;
-                self.last_tx_bytes = total_tx;
             }
         } else {
             self.last_time = Some(now);

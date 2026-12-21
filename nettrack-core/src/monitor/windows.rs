@@ -39,10 +39,10 @@ impl WindowsNetworkMonitor {
             return "System".to_string();
         }
 
-        // Check cache first
+        // Check cache first (short 30s TTL to limit stale entries on PID reuse)
         if let Ok(cache) = self.pid_cache.read() {
             if let Some((name, time)) = cache.get(&pid) {
-                if time.elapsed() < Duration::from_secs(300) {
+                if time.elapsed() < Duration::from_secs(30) {
                     return name.clone();
                 }
             }
@@ -189,6 +189,11 @@ impl WindowsNetworkMonitor {
                     }
                 }
             }
+        }
+
+        // Prune expired PID entries so exited/reused PIDs do not accumulate
+        if let Ok(mut cache) = self.pid_cache.write() {
+            cache.retain(|_, (_, ts)| ts.elapsed() < Duration::from_secs(30));
         }
 
         app_conns

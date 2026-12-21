@@ -114,6 +114,10 @@ export function useTelemetry() {
       prevAndroidPermsRef.current = perms;
       setAndroidPermissions(perms);
 
+      if (perms.verified === false) {
+        return;
+      }
+
       if (openIfMissing && (!perms.usageStats || !perms.notifications)) {
         setShowPermissionPrompt(true);
       } else if (perms.usageStats && perms.notifications) {
@@ -252,12 +256,18 @@ export function useTelemetry() {
     refreshAndroidPermissions,
   ]);
 
-  // Real-time 1-second speed polling + periodic quota threshold check
+  // Real-time 1-second speed polling + periodic quota threshold check + failure health tracking
   useEffect(() => {
     let tickCount = 0;
+    let consecutiveFailures = 0;
+    let warnedStale = false;
     const timer = setInterval(async () => {
       try {
         const speed = await TauriClient.getRealtime();
+        if (consecutiveFailures > 0) {
+          consecutiveFailures = 0;
+          warnedStale = false;
+        }
         setDashboard((prev) => (prev ? { ...prev, speed } : prev));
         setRxHistory((prev) => [...prev.slice(-20), speed.current_rx_bps]);
         setTxHistory((prev) => [...prev.slice(-20), speed.current_tx_bps]);
@@ -285,8 +295,18 @@ export function useTelemetry() {
             }
           }
         }
-      } catch {
-        // Ignore transient polling drops
+      } catch (err) {
+        consecutiveFailures += 1;
+        console.warn(`[NetTrack] Telemetry poll failure #${consecutiveFailures}:`, err);
+        if (consecutiveFailures >= 5 && !warnedStale) {
+          warnedStale = true;
+          setNotification({
+            id: `poll-stale-${Date.now()}`,
+            type: 'error',
+            title: 'Live Telemetry Interrupted',
+            message: 'Unable to reach the native telemetry engine. Retrying automatically...',
+          });
+        }
       }
     }, 1000);
 

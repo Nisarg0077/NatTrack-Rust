@@ -153,4 +153,5 @@ export interface AndroidPermissionsStatus {
   notifications: boolean;
   backgroundService: boolean;
   batteryUnrestricted?: boolean;
+  verified?: boolean;
 }

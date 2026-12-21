@@ -108,11 +108,24 @@ export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, onSelectApp }) => {
       {/* WinUI 3 ListView Card */}
       <WinUICard
         title={`Applications (${filteredApps.length})`}
-        subtitle="Click any process to view 7-day bandwidth history"
+        subtitle="Windows per-process totals are estimated from active socket counts • Click any process for 7-day history"
         action={
-          <span className="text-[12px] font-mono font-semibold" style={{ color: 'var(--win-accent)' }}>
-            Total: {formatBytes(totalAppBandwidth)}
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+              style={{
+                borderColor: 'var(--win-stroke-strong)',
+                color: 'var(--win-warning)',
+                backgroundColor: 'var(--win-subtle)',
+              }}
+              title="Windows currently estimates per-app traffic from active TCP/UDP socket counts. System totals are measured directly from adapter counters."
+            >
+              Estimated
+            </span>
+            <span className="text-[12px] font-mono font-semibold" style={{ color: 'var(--win-accent)' }}>
+              Total: {formatBytes(totalAppBandwidth)}
+            </span>
+          </div>
         }
       >
         {filteredApps.length === 0 ? (

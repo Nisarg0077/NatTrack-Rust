@@ -115,7 +115,11 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
       {/* 1. Spreadsheet Reports */}
       <WinUICard
         title="Generate Telemetry Report"
-        subtitle={`Saved to ${storagePaths?.reports_dir || 'Documents\\NetTrack\\Reports'}`}
+        subtitle={
+          storagePaths?.is_temp_fallback
+            ? `⚠ Temporary storage fallback: ${storagePaths.reports_dir}`
+            : `Saved to ${storagePaths?.reports_dir || 'Documents\\NetTrack\\Reports'}`
+        }
       >
         <div className="space-y-4 mt-1">
           <div>

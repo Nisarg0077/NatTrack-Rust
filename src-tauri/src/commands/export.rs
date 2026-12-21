@@ -8,6 +8,7 @@ use crate::services::TelemetryService;
 pub struct StoragePathsInfo {
     pub reports_dir: String,
     pub backups_dir: String,
+    pub is_temp_fallback: bool,
 }
 
 #[tauri::command]
@@ -62,9 +63,13 @@ pub fn list_database_backups(service: State<'_, TelemetryService>) -> Vec<Databa
 
 #[tauri::command]
 pub fn get_storage_paths(service: State<'_, TelemetryService>) -> StoragePathsInfo {
+    let export_dir = service.get_export_dir();
+    let temp_dir = std::env::temp_dir();
+    let is_temp_fallback = export_dir.starts_with(&temp_dir);
     StoragePathsInfo {
-        reports_dir: service.get_export_dir().to_string_lossy().to_string(),
+        reports_dir: export_dir.to_string_lossy().to_string(),
         backups_dir: service.get_backup_dir().to_string_lossy().to_string(),
+        is_temp_fallback,
     }
 }
 
@@ -77,6 +82,15 @@ pub fn delete_export_record(
     let p = std::path::Path::new(&file_path);
     if p.exists() {
         let _ = std::fs::remove_file(p);
+    }
+    #[cfg(target_os = "android")]
+    {
+        if let Some(file_name) = p.file_name().and_then(|n| n.to_str()) {
+            crate::commands::android::delete_android_public_file(
+                file_name.to_string(),
+                "Reports".to_string(),
+            );
+        }
     }
     service.delete_export_record(&id)
 }

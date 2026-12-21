@@ -1,6 +1,6 @@
 {
   "name": "nettrack",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "NetTrack — High-Performance Network Telemetry Application",
   "private": true,
   "type": "module",

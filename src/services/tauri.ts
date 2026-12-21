@@ -10,6 +10,7 @@ import type {
   AndroidPermissionsStatus,
   TelemetrySettings,
   SystemInfo,
+  DiagnosticsInfo,
   SystemThemeInfo,
   DateRangeFilter,
   ExportFormat,
@@ -168,6 +169,17 @@ export class TauriClient {
       };
     }
     return await invoke<SystemInfo>('get_system_info');
+  }
+
+  static async getDiagnostics(): Promise<DiagnosticsInfo> {
+    if (!this.isTauriAvailable()) {
+      return {
+        schema_version: 1,
+        last_error: null,
+        is_temp_fallback: false,
+      };
+    }
+    return await invoke<DiagnosticsInfo>('get_diagnostics');
   }
 
   static async exportDatabase(): Promise<DatabaseBackupRecord> {

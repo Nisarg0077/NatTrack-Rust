@@ -14,6 +14,24 @@ pub struct SystemInfo {
     pub is_mobile: bool,
 }
 
+#[derive(Debug, Serialize)]
+pub struct DiagnosticsInfo {
+    pub schema_version: i64,
+    pub last_error: Option<String>,
+    pub is_temp_fallback: bool,
+}
+
+#[tauri::command]
+pub fn get_diagnostics(service: State<'_, TelemetryService>) -> DiagnosticsInfo {
+    let export_dir = service.get_export_dir();
+    let is_temp_fallback = export_dir.starts_with(std::env::temp_dir());
+    DiagnosticsInfo {
+        schema_version: service.get_schema_version(),
+        last_error: service.get_last_error(),
+        is_temp_fallback,
+    }
+}
+
 #[tauri::command]
 pub fn get_settings(service: State<'_, TelemetryService>) -> TelemetrySettings {
     service.get_settings()

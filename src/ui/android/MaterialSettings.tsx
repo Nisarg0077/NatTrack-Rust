@@ -19,6 +19,7 @@ import { TauriClient } from '../../services/tauri';
 import type {
   TelemetrySettings,
   SystemInfo,
+  DiagnosticsInfo,
   SystemThemeInfo,
   AppUpdateInfo,
   ThemePreference,
@@ -138,6 +139,11 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
   const [customThresholdInput, setCustomThresholdInput] = useState(
     currentThreshold > 0 ? String(currentThreshold) : '80'
   );
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
+
+  useEffect(() => {
+    TauriClient.getDiagnostics().then(setDiagnostics).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (isCustomLimit) {
@@ -528,6 +534,30 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               <span className="font-semibold font-mono">
                 {systemInfo?.platform.toUpperCase() || 'ANDROID'} • {systemInfo?.arch || 'aarch64'}
               </span>
+            </div>
+            <div className="flex justify-between gap-3 py-1">
+              <span style={{ color: 'var(--m3-on-surface-variant)' }}>Database Schema</span>
+              <span className="font-semibold font-mono">
+                v{diagnostics?.schema_version ?? 1}
+                {diagnostics?.is_temp_fallback ? ' (Temp)' : ''}
+              </span>
+            </div>
+            <div className="flex justify-between items-start gap-3 py-1">
+              <span className="shrink-0" style={{ color: 'var(--m3-on-surface-variant)' }}>
+                Engine Status
+              </span>
+              {diagnostics?.last_error ? (
+                <span
+                  className="font-mono text-right break-all"
+                  style={{ color: 'var(--m3-error)' }}
+                >
+                  {diagnostics.last_error}
+                </span>
+              ) : (
+                <span className="font-bold" style={{ color: 'var(--m3-success)' }}>
+                  Healthy
+                </span>
+              )}
             </div>
             <div className="flex justify-between items-center gap-3 py-1">
               <span style={{ color: 'var(--m3-on-surface-variant)' }}>Privacy</span>

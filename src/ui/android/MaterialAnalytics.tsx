@@ -1,40 +1,55 @@
 import React, { useState } from 'react';
 import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Flame, Layers, Clock } from 'lucide-react';
 import { M3Card, M3LinearProgress } from './MaterialComponents';
+import { TrafficDonutChart } from '../../components/common/TrafficDonutChart';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
-import type { DashboardPayload } from '../../types/telemetry';
+import type { AppUsage, DashboardPayload, DateRangeFilter } from '../../types/telemetry';
 
 export interface MaterialAnalyticsProps {
   data: DashboardPayload | null;
+  apps?: AppUsage[];
+  filter?: DateRangeFilter;
 }
 
-export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) => {
+const FILTER_LABELS: Record<DateRangeFilter, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+};
+
+export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
+  data,
+  apps,
+  filter = 'today',
+}) => {
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
 
   const hourly = data?.daily_summary.hourly_distribution || new Array(24).fill(0);
   const maxHourBytes = Math.max(...hourly, 1);
   const peakHour = data?.daily_summary.peak_hour ?? 0;
 
-  const totalRx = data?.daily_summary.total_rx_bytes || 0;
-  const totalTx = data?.daily_summary.total_tx_bytes || 0;
+  const isToday = filter === 'today';
+  const filteredApps = apps ?? data?.top_apps ?? [];
+  const totalRx = isToday
+    ? data?.daily_summary.total_rx_bytes || 0
+    : filteredApps.reduce((acc, a) => acc + a.rx_bytes, 0);
+  const totalTx = isToday
+    ? data?.daily_summary.total_tx_bytes || 0
+    : filteredApps.reduce((acc, a) => acc + a.tx_bytes, 0);
   const total = totalRx + totalTx;
 
   const rxNum = total > 0 ? (totalRx / total) * 100 : 0;
   const txNum = total > 0 ? (totalTx / total) * 100 : 0;
 
   const activeHoursCount = hourly.filter((b) => b > 0).length;
-  const hourlyAvg = activeHoursCount > 0 ? total / activeHoursCount : 0;
-  const topApps = (data?.top_apps || []).slice(0, 5);
+  const hourlyAvg = activeHoursCount > 0 ? (data?.daily_summary.total_combined_bytes || 0) / activeHoursCount : 0;
+  const topApps = filteredApps.slice(0, 5);
   const appsTotal = topApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
+  const periodLabel = FILTER_LABELS[filter] || 'Today';
 
   const activeHour = selectedHour !== null ? selectedHour : peakHour;
   const activeBytes = hourly[activeHour] || 0;
-
-  // SVG Donut math
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const rxDash = total > 0 ? (rxNum / 100) * circumference : circumference * 0.5;
-  const txDash = total > 0 ? (txNum / 100) * circumference : 0;
 
   return (
     <div className="space-y-4">
@@ -150,52 +165,21 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) =>
 
       {/* 2. Direction Split Donut Ring */}
       <M3Card tone="low" className="space-y-4">
-        <h3 className="text-sm font-bold">Traffic Direction Split</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold">Traffic Direction Split</h3>
+          <span className="text-[11px] font-mono opacity-75">{periodLabel}</span>
+        </div>
 
         <div className="flex items-center gap-4">
-          <div className="relative w-24 h-24 shrink-0">
-            <svg viewBox="0 0 108 108" className="w-full h-full -rotate-90">
-              <circle
-                cx="54"
-                cy="54"
-                r={radius}
-                fill="none"
-                stroke="var(--m3-surface-container-highest)"
-                strokeWidth="12"
-              />
-              {total > 0 && (
-                <>
-                  <circle
-                    cx="54"
-                    cy="54"
-                    r={radius}
-                    fill="none"
-                    stroke="var(--m3-primary)"
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeDasharray={`${rxDash} ${circumference}`}
-                  />
-                  <circle
-                    cx="54"
-                    cy="54"
-                    r={radius}
-                    fill="none"
-                    stroke="var(--m3-success)"
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeDasharray={`${txDash} ${circumference}`}
-                    strokeDashoffset={-rxDash}
-                  />
-                </>
-              )}
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[9px] opacity-70">Total</span>
-              <span className="text-[11px] font-bold font-mono tabular-nums">
-                {formatBytes(total)}
-              </span>
-            </div>
-          </div>
+          <TrafficDonutChart
+            rxBytes={totalRx}
+            txBytes={totalTx}
+            rxColor="var(--m3-primary)"
+            txColor="var(--m3-success)"
+            trackColor="var(--m3-surface-container-highest)"
+            sizeClass="w-24 h-24"
+            radius={42}
+          />
 
           <div className="flex-1 min-w-0 space-y-3">
             <div className="space-y-1">
@@ -229,7 +213,10 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({ data }) =>
 
       {/* 3. Top App Usage Share */}
       <M3Card tone="low" className="space-y-3">
-        <h3 className="text-sm font-bold">Top App Share</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold">Top App Share</h3>
+          <span className="text-[11px] font-mono opacity-75">{periodLabel}</span>
+        </div>
         {topApps.length === 0 ? (
           <div
             className="py-4 text-center text-xs"

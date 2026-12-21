@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Flame, Layers, Clock } from 'lucide-react';
 import { M3Card, M3LinearProgress } from './MaterialComponents';
+import { TrafficDonutChart } from '../../components/common/TrafficDonutChart';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
 import type { AppUsage, DashboardPayload, DateRangeFilter } from '../../types/telemetry';
 
@@ -49,12 +50,6 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
 
   const activeHour = selectedHour !== null ? selectedHour : peakHour;
   const activeBytes = hourly[activeHour] || 0;
-
-  // SVG Donut math
-  const radius = 42;
-  const circumference = 2 * Math.PI * radius;
-  const rxDash = total > 0 ? (rxNum / 100) * circumference : circumference * 0.5;
-  const txDash = total > 0 ? (txNum / 100) * circumference : 0;
 
   return (
     <div className="space-y-4">
@@ -176,49 +171,15 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="relative w-24 h-24 shrink-0">
-            <svg viewBox="0 0 108 108" className="w-full h-full -rotate-90">
-              <circle
-                cx="54"
-                cy="54"
-                r={radius}
-                fill="none"
-                stroke="var(--m3-surface-container-highest)"
-                strokeWidth="12"
-              />
-              {total > 0 && (
-                <>
-                  <circle
-                    cx="54"
-                    cy="54"
-                    r={radius}
-                    fill="none"
-                    stroke="var(--m3-primary)"
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeDasharray={`${rxDash} ${circumference}`}
-                  />
-                  <circle
-                    cx="54"
-                    cy="54"
-                    r={radius}
-                    fill="none"
-                    stroke="var(--m3-success)"
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeDasharray={`${txDash} ${circumference}`}
-                    strokeDashoffset={-rxDash}
-                  />
-                </>
-              )}
-            </svg>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-[9px] opacity-70">Total</span>
-              <span className="text-[11px] font-bold font-mono tabular-nums">
-                {formatBytes(total)}
-              </span>
-            </div>
-          </div>
+          <TrafficDonutChart
+            rxBytes={totalRx}
+            txBytes={totalTx}
+            rxColor="var(--m3-primary)"
+            txColor="var(--m3-success)"
+            trackColor="var(--m3-surface-container-highest)"
+            sizeClass="w-24 h-24"
+            radius={42}
+          />
 
           <div className="flex-1 min-w-0 space-y-3">
             <div className="space-y-1">

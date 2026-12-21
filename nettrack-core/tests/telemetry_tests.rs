@@ -107,3 +107,54 @@ fn test_platform_monitor() {
     println!("System totals: RX={}, TX={}", rx, tx);
     assert!(rx > 0 || tx > 0);
 }
+
+#[test]
+fn test_schema_version_and_custom_range() {
+    let temp_dir = std::env::temp_dir().join(format!("nettrack_schema_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create temp storage");
+
+    assert_eq!(storage.get_schema_version(), 1);
+
+    let apps = vec![AppUsage {
+        package_name: "edge.exe".to_string(),
+        app_name: "Microsoft Edge".to_string(),
+        rx_bytes: 0,
+        tx_bytes: 0,
+        total_bytes: 0,
+        connection_count: 2,
+        icon_base64: None,
+        foreground_time_ms: None,
+    }];
+    // Establish non-zero baseline sample, then record 4 MB RX / 1 MB TX delta
+    storage.record_sample(1000, 1000, &apps).expect("Baseline sample");
+    storage
+        .record_sample(1000 + 4 * 1024 * 1024, 1000 + 1024 * 1024, &apps)
+        .expect("Record sample");
+
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let custom = storage.get_app_usages(&DateRangeFilter::Custom {
+        start: today.clone(),
+        end: today,
+    });
+    assert_eq!(custom.len(), 1);
+    assert_eq!(custom[0].package_name, "edge.exe");
+    assert_eq!(custom[0].rx_bytes, 4 * 1024 * 1024);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_worker_shutdown() {
+    let temp_dir = std::env::temp_dir().join(format!("nettrack_worker_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let engine = nettrack_core::TelemetryEngine::with_storage_dir(temp_dir.clone())
+        .expect("Create engine");
+
+    engine.start_background_worker();
+    engine.start_background_worker(); // idempotent check
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    engine.stop_background_worker();
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}

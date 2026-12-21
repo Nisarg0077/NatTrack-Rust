@@ -115,6 +115,12 @@ export interface SystemInfo {
   is_mobile: boolean;
 }
 
+export interface DiagnosticsInfo {
+  schema_version: number;
+  last_error?: string | null;
+  is_temp_fallback: boolean;
+}
+
 export interface AppError {
   type: 'Telemetry' | 'Export' | 'Storage' | 'InvalidParameter' | 'Platform' | 'Internal';
   message: string;

@@ -125,4 +125,12 @@ impl TelemetryService {
             .delete_export_record(id)
             .map_err(AppError::Storage)
     }
+
+    pub fn get_last_error(&self) -> Option<String> {
+        self.engine.get_last_error()
+    }
+
+    pub fn get_schema_version(&self) -> i64 {
+        self.engine.get_schema_version()
+    }
 }

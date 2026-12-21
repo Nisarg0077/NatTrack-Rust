@@ -62,6 +62,11 @@ impl TelemetryEngine {
         self.last_error.read().ok().and_then(|g| g.clone())
     }
 
+    /// Retrieve the current SQLite schema user_version
+    pub fn get_schema_version(&self) -> i64 {
+        self.storage.get_schema_version()
+    }
+
     fn record_error(&self, msg: String) {
         eprintln!("[nettrack-core] {}", msg);
         if let Ok(mut g) = self.last_error.write() {

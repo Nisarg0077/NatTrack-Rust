@@ -217,3 +217,41 @@ fn test_backup_restore_validation() {
 
     let _ = std::fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn test_system_totals_independent_of_app_totals_and_counter_reset() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_nt005_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    // Empty active apps list: system traffic still gets recorded authoritatively
+    storage.record_sample(1000, 500, &[]).expect("Baseline");
+    storage
+        .record_sample(1000 + 3 * 1024 * 1024, 500 + 1024 * 1024, &[])
+        .expect("Delta with no apps");
+
+    // Counter reset (lower values than previous): treated as new boot counters without panic
+    storage
+        .record_sample(512 * 1024, 256 * 1024, &[])
+        .expect("Counter reset");
+
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let (sys_rx, sys_tx) = storage.get_system_totals_for_filter(&DateRangeFilter::Custom {
+        start: today.clone(),
+        end: today,
+    });
+    assert_eq!(sys_rx, 3 * 1024 * 1024 + 512 * 1024);
+    assert_eq!(sys_tx, 1024 * 1024 + 256 * 1024);
+    assert_eq!(storage.get_app_usages(&DateRangeFilter::Today).len(), 0);
+
+    // RateEstimator counter-reset returns zero spike safely
+    let mut estimator = RateEstimator::new(0.35);
+    estimator.update(10_000_000, 5_000_000);
+    std::thread::sleep(Duration::from_millis(20));
+    let reset_speed = estimator.update(1000, 500);
+    assert_eq!(reset_speed.current_rx_bps, 0.0);
+    assert_eq!(reset_speed.current_tx_bps, 0.0);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}

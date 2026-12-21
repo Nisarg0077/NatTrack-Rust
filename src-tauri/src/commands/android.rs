@@ -8,6 +8,7 @@ pub struct AndroidPermissionsStatus {
     pub notifications: bool,
     pub background_service: bool,
     pub battery_unrestricted: bool,
+    pub verified: bool,
 }
 
 #[cfg(target_os = "android")]
@@ -101,17 +102,20 @@ pub fn get_android_permissions() -> AndroidPermissionsStatus {
                 notifications,
                 background_service,
                 battery_unrestricted,
+                verified: true,
             })
         }) {
             return status;
         }
     }
 
+    // Never falsely report unverified permissions as granted
     AndroidPermissionsStatus {
-        usage_stats: true,
-        notifications: true,
+        usage_stats: false,
+        notifications: false,
         background_service: false,
-        battery_unrestricted: true,
+        battery_unrestricted: false,
+        verified: false,
     }
 }
 

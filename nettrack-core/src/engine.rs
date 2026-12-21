@@ -67,6 +67,11 @@ impl TelemetryEngine {
         self.storage.get_schema_version()
     }
 
+    /// Retrieve the active persistent storage directory
+    pub fn get_data_dir(&self) -> PathBuf {
+        self.storage.get_data_dir().to_path_buf()
+    }
+
     fn record_error(&self, msg: String) {
         eprintln!("[nettrack-core] {}", msg);
         if let Ok(mut g) = self.last_error.write() {

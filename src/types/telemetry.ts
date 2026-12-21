@@ -119,6 +119,7 @@ export interface DiagnosticsInfo {
   schema_version: number;
   last_error?: string | null;
   is_temp_fallback: boolean;
+  data_dir?: string;
 }
 
 export interface AppError {

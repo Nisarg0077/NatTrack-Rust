@@ -128,40 +128,59 @@ impl TelemetryStorage {
 
     const CURRENT_SCHEMA_VERSION: i64 = 1;
 
+    /// Ordered transactional SQLite migrations.
+    /// Append new (target_version, sql) entries here when evolving the schema.
+    const MIGRATIONS: &'static [(i64, &'static str)] = &[(
+        1,
+        "CREATE TABLE IF NOT EXISTS daily_buckets (
+             date TEXT PRIMARY KEY,
+             total_rx_bytes INTEGER NOT NULL,
+             total_tx_bytes INTEGER NOT NULL,
+             hourly_rx TEXT NOT NULL,
+             hourly_tx TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS app_daily_usage (
+             date TEXT NOT NULL,
+             package_name TEXT NOT NULL,
+             app_name TEXT NOT NULL,
+             rx_bytes INTEGER NOT NULL,
+             tx_bytes INTEGER NOT NULL,
+             total_bytes INTEGER NOT NULL,
+             last_seen_millis INTEGER NOT NULL,
+             foreground_time_ms INTEGER,
+             PRIMARY KEY (date, package_name)
+         );",
+    )];
+
     fn init_db_schema(conn: &Connection) -> Result<(), String> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
-             PRAGMA synchronous = NORMAL;
-             CREATE TABLE IF NOT EXISTS daily_buckets (
-                 date TEXT PRIMARY KEY,
-                 total_rx_bytes INTEGER NOT NULL,
-                 total_tx_bytes INTEGER NOT NULL,
-                 hourly_rx TEXT NOT NULL,
-                 hourly_tx TEXT NOT NULL
-             );
-             CREATE TABLE IF NOT EXISTS app_daily_usage (
-                 date TEXT NOT NULL,
-                 package_name TEXT NOT NULL,
-                 app_name TEXT NOT NULL,
-                 rx_bytes INTEGER NOT NULL,
-                 tx_bytes INTEGER NOT NULL,
-                 total_bytes INTEGER NOT NULL,
-                 last_seen_millis INTEGER NOT NULL,
-                 foreground_time_ms INTEGER,
-                 PRIMARY KEY (date, package_name)
-             );",
+             PRAGMA synchronous = NORMAL;",
         )
-        .map_err(|e| format!("SQLite schema init failed: {}", e))?;
+        .map_err(|e| format!("SQLite pragma init failed: {}", e))?;
 
-        let version: i64 = conn
+        Self::run_migrations(conn)
+    }
+
+    fn run_migrations(conn: &Connection) -> Result<(), String> {
+        let current: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap_or(0);
-        if version < Self::CURRENT_SCHEMA_VERSION {
-            conn.execute_batch(&format!(
-                "PRAGMA user_version = {};",
-                Self::CURRENT_SCHEMA_VERSION
-            ))
-            .map_err(|e| format!("SQLite schema version update failed: {}", e))?;
+
+        for &(target_version, sql) in Self::MIGRATIONS {
+            if current < target_version {
+                conn.execute_batch(&format!(
+                    "BEGIN IMMEDIATE;
+                     {}
+                     PRAGMA user_version = {};
+                     COMMIT;",
+                    sql, target_version
+                ))
+                .map_err(|e| {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    format!("SQLite migration to v{} failed: {}", target_version, e)
+                })?;
+            }
         }
         Ok(())
     }

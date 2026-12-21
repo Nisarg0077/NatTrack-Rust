@@ -65,7 +65,12 @@ pub fn run() {
                 })
                 .or_else(|| TelemetryService::new().ok())
                 .unwrap_or_else(|| {
-                    TelemetryService::with_storage_dir(std::env::temp_dir())
+                    let tmp = std::env::temp_dir();
+                    log::warn!(
+                        "Primary storage unavailable; falling back to temporary directory: {}",
+                        tmp.display()
+                    );
+                    TelemetryService::with_storage_dir(tmp)
                         .unwrap_or_else(|fatal| panic!("Fatal: Failed to initialize storage: {}", fatal))
                 });
 

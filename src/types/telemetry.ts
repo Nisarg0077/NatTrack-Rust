@@ -132,6 +132,7 @@ export interface DatabaseBackupRecord {
 export interface StoragePathsInfo {
   reports_dir: string;
   backups_dir: string;
+  is_temp_fallback?: boolean;
 }
 
 export interface QuotaAlertStatus {

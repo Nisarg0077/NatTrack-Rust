@@ -423,24 +423,18 @@ impl TelemetryStorage {
         // 2. Accumulate into today's bucket
         let mut bucket = self.today_cache.write().map_err(|e| e.to_string())?;
 
-        // Date rollover check + automatic daily backup
+        // Date rollover check + atomic daily backup
+        let mut rollover_backup_date: Option<String> = None;
         if bucket.date != today_str {
-            let _ = Self::save_bucket_to_db(&self.db, &bucket);
-            let old_date = bucket.date.clone();
-            // Reset to new day
+            if let Err(err) = Self::save_bucket_to_db(&self.db, &bucket) {
+                eprintln!("[nettrack-core] Failed saving bucket on rollover: {}", err);
+            }
+            rollover_backup_date = Some(bucket.date.clone());
+            // Reset to new day while holding the lock so concurrent callers cannot double-rollover
             *bucket = DayBucket {
                 date: today_str,
                 ..Default::default()
             };
-            drop(bucket);
-            let auto_dir = self.get_backup_dir();
-            if let Ok(bundle) = self.export_database_bundle() {
-                let auto_path = auto_dir.join(format!("NetTrack_AutoBackup_{}.json", old_date));
-                if let Ok(json) = serde_json::to_string_pretty(&bundle) {
-                    let _ = fs::write(auto_path, json.as_bytes());
-                }
-            }
-            bucket = self.today_cache.write().map_err(|e| e.to_string())?;
         }
 
         bucket.total_rx_bytes = bucket.total_rx_bytes.saturating_add(delta_rx);
@@ -497,9 +491,29 @@ impl TelemetryStorage {
 
         drop(bucket);
 
-        // Periodically persist to disk
-        let _ = self.save_state();
-        let _ = self.save_today_bucket();
+        // Write rollover backup atomically after releasing today_cache lock
+        if let Some(old_date) = rollover_backup_date {
+            let auto_dir = self.get_backup_dir();
+            if let Ok(bundle) = self.export_database_bundle() {
+                let auto_path = auto_dir.join(format!("NetTrack_AutoBackup_{}.json", old_date));
+                let tmp_path = auto_dir.join(format!("NetTrack_AutoBackup_{}.json.tmp", old_date));
+                if let Ok(json) = serde_json::to_string_pretty(&bundle) {
+                    if fs::write(&tmp_path, json.as_bytes()).is_ok() {
+                        let _ = fs::rename(&tmp_path, &auto_path);
+                    }
+                }
+            }
+        }
+
+        // Skip redundant SQLite bucket writes on idle zero-delta ticks (saves flash wear & battery)
+        if delta_rx > 0 || delta_tx > 0 || has_direct_app_bytes {
+            if let Err(err) = self.save_state() {
+                eprintln!("[nettrack-core] Failed saving state: {}", err);
+            }
+            if let Err(err) = self.save_today_bucket() {
+                eprintln!("[nettrack-core] Failed saving today bucket: {}", err);
+            }
+        }
 
         Ok((delta_rx, delta_tx))
     }

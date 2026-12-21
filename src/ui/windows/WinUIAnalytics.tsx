@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Clock, Flame, Layers } from 'lucide-react';
 import { WinUICard, WinUIProgressBar } from './WinUIComponents';
+import { TrafficDonutChart } from '../../components/common/TrafficDonutChart';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
 import type { AppUsage, DashboardPayload, DateRangeFilter } from '../../types/telemetry';
 
@@ -49,12 +50,6 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
 
   const activeHourIndex = hoveredHour !== null ? hoveredHour : peakHour;
   const activeHourBytes = hourly[activeHourIndex] || 0;
-
-  // SVG Donut math
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
-  const rxDash = total > 0 ? (rxNum / 100) * circumference : circumference * 0.5;
-  const txDash = total > 0 ? (txNum / 100) * circumference : 0;
 
   return (
     <div className="space-y-4">
@@ -171,49 +166,15 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <WinUICard title="Traffic Direction Split" subtitle={`Inbound vs outbound (${periodLabel})`}>
           <div className="flex flex-col sm:flex-row items-center gap-5 mt-1">
-            <div className="relative w-28 h-28 shrink-0">
-              <svg viewBox="0 0 112 112" className="w-full h-full -rotate-90">
-                <circle
-                  cx="56"
-                  cy="56"
-                  r={radius}
-                  fill="none"
-                  stroke="var(--win-subtle)"
-                  strokeWidth="12"
-                />
-                {total > 0 && (
-                  <>
-                    <circle
-                      cx="56"
-                      cy="56"
-                      r={radius}
-                      fill="none"
-                      stroke="var(--win-accent)"
-                      strokeWidth="12"
-                      strokeLinecap="round"
-                      strokeDasharray={`${rxDash} ${circumference}`}
-                    />
-                    <circle
-                      cx="56"
-                      cy="56"
-                      r={radius}
-                      fill="none"
-                      stroke="var(--win-success)"
-                      strokeWidth="12"
-                      strokeLinecap="round"
-                      strokeDasharray={`${txDash} ${circumference}`}
-                      strokeDashoffset={-rxDash}
-                    />
-                  </>
-                )}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                <span className="text-[10px] text-[var(--win-text-tertiary)]">Total</span>
-                <span className="text-[12px] font-mono font-bold tabular-nums">
-                  {formatBytes(total)}
-                </span>
-              </div>
-            </div>
+            <TrafficDonutChart
+              rxBytes={totalRx}
+              txBytes={totalTx}
+              rxColor="var(--win-accent)"
+              txColor="var(--win-success)"
+              trackColor="var(--win-subtle)"
+              sizeClass="w-28 h-28"
+              radius={44}
+            />
 
             <div className="flex-1 w-full space-y-3.5">
               <div>

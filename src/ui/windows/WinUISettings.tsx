@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck } from 'lucide-react';
 import { WinUICard, WinUISegmented, WinUIToggleSwitch, WinUIButton } from './WinUIComponents';
+import { TauriClient } from '../../services/tauri';
 import type {
   TelemetrySettings,
   SystemInfo,
+  DiagnosticsInfo,
   SystemThemeInfo,
   AppUpdateInfo,
   ThemePreference,
@@ -49,6 +51,11 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
   const [customThresholdInput, setCustomThresholdInput] = useState(
     currentThreshold > 0 ? String(currentThreshold) : '80'
   );
+  const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
+
+  useEffect(() => {
+    TauriClient.getDiagnostics().then(setDiagnostics).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (isCustomLimit) {
@@ -339,6 +346,28 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
           <div className="py-2 flex justify-between">
             <span className="text-[var(--win-text-secondary)]">App Version</span>
             <span className="font-medium">v{systemInfo?.app_version || '1.0.0'}</span>
+          </div>
+          <div className="py-2 flex justify-between">
+            <span className="text-[var(--win-text-secondary)]">Database Schema</span>
+            <span className="font-mono font-medium">
+              v{diagnostics?.schema_version ?? 1}
+              {diagnostics?.is_temp_fallback ? ' (Temp fallback)' : ''}
+            </span>
+          </div>
+          <div className="py-2 flex justify-between items-start gap-4">
+            <span className="text-[var(--win-text-secondary)] shrink-0">Engine Status</span>
+            {diagnostics?.last_error ? (
+              <span
+                className="font-mono text-right break-all"
+                style={{ color: 'var(--win-critical)' }}
+              >
+                {diagnostics.last_error}
+              </span>
+            ) : (
+              <span className="font-semibold" style={{ color: 'var(--win-success)' }}>
+                Healthy
+              </span>
+            )}
           </div>
           <div className="py-2 flex justify-between items-center">
             <span className="text-[var(--win-text-secondary)] flex items-center gap-1.5">

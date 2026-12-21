@@ -41,6 +41,7 @@ pub fn run() {
             commands::set_window_theme,
             commands::get_system_theme,
             commands::get_system_info,
+            commands::get_diagnostics,
             commands::download_and_install_update,
             // Android Native Bridge Commands
             commands::get_android_permissions,

@@ -83,6 +83,15 @@ pub fn delete_export_record(
     if p.exists() {
         let _ = std::fs::remove_file(p);
     }
+    #[cfg(target_os = "android")]
+    {
+        if let Some(file_name) = p.file_name().and_then(|n| n.to_str()) {
+            crate::commands::android::delete_android_public_file(
+                file_name.to_string(),
+                "Reports".to_string(),
+            );
+        }
+    }
     service.delete_export_record(&id)
 }
 

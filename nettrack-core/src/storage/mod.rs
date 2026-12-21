@@ -821,6 +821,64 @@ impl TelemetryStorage {
         db_total.saturating_add(today_total)
     }
 
+    /// Return authoritative system-level (RX, TX) totals from `daily_buckets`
+    /// (plus live `today_cache` when today is in range), independent of per-app estimates.
+    pub fn get_system_totals_for_filter(&self, filter: &DateRangeFilter) -> (u64, u64) {
+        let today_bucket = self.today_cache.read().unwrap().clone();
+        let today_str = today_bucket.date.clone();
+
+        if let DateRangeFilter::Custom { start, end } = filter {
+            let (norm_start, norm_end) = if start <= end {
+                (start.as_str(), end.as_str())
+            } else {
+                (end.as_str(), start.as_str())
+            };
+            let mut rx_total: u64 = 0;
+            let mut tx_total: u64 = 0;
+
+            if let Ok(conn) = self.db.lock() {
+                if let Ok(mut stmt) = conn.prepare(
+                    "SELECT COALESCE(SUM(total_rx_bytes), 0), COALESCE(SUM(total_tx_bytes), 0)
+                     FROM daily_buckets
+                     WHERE date BETWEEN ?1 AND ?2 AND date != ?3",
+                ) {
+                    if let Ok((db_rx, db_tx)) = stmt.query_row(
+                        params![norm_start, norm_end, today_str],
+                        |row| {
+                            Ok((
+                                row.get::<_, i64>(0)?.max(0) as u64,
+                                row.get::<_, i64>(1)?.max(0) as u64,
+                            ))
+                        },
+                    ) {
+                        rx_total = rx_total.saturating_add(db_rx);
+                        tx_total = tx_total.saturating_add(db_tx);
+                    }
+                }
+            }
+
+            if today_str.as_str() >= norm_start && today_str.as_str() <= norm_end {
+                rx_total = rx_total.saturating_add(today_bucket.total_rx_bytes);
+                tx_total = tx_total.saturating_add(today_bucket.total_tx_bytes);
+            }
+
+            return (rx_total, tx_total);
+        }
+
+        let dates = self.resolve_dates_for_filter(filter);
+        let mut rx_total: u64 = 0;
+        let mut tx_total: u64 = 0;
+
+        for date in dates {
+            if let Some(bucket) = self.load_day_bucket(&date) {
+                rx_total = rx_total.saturating_add(bucket.total_rx_bytes);
+                tx_total = tx_total.saturating_add(bucket.total_tx_bytes);
+            }
+        }
+
+        (rx_total, tx_total)
+    }
+
     /// Retrieve today's daily telemetry summary
     pub fn get_today_telemetry(&self) -> DailyTelemetry {
         let bucket = self.today_cache.read().unwrap();

@@ -76,48 +76,59 @@ impl TelemetryEngine {
 
     /// Execute a single telemetry sampling cycle
     pub fn sample_once(&self) -> Result<DashboardPayload, String> {
-        let (rx_total, tx_total) = match self.monitor.get_system_totals() {
-            Ok(totals) => totals,
-            Err(err) => {
-                self.record_error(format!("get_system_totals failed: {}", err));
-                (0, 0)
+        let totals_res = self.monitor.get_system_totals();
+        if let Err(ref err) = totals_res {
+            self.record_error(format!("get_system_totals failed: {}", err));
+        }
+
+        let apps_res = self.monitor.get_process_network_usage();
+        if let Err(ref err) = apps_res {
+            self.record_error(format!("get_process_network_usage failed: {}", err));
+        }
+        let active_apps = apps_res.unwrap_or_default();
+
+        let interfaces_res = self.monitor.get_interface_stats();
+        let (interfaces, active_interface) = match interfaces_res {
+            Ok(ifaces) => {
+                let active = ifaces
+                    .iter()
+                    .find(|i| i.is_up && i.total_bytes > 0)
+                    .map(|i| i.name.clone())
+                    .or_else(|| ifaces.first().map(|i| i.name.clone()));
+                (ifaces, active)
             }
-        };
-        let active_apps = match self.monitor.get_process_network_usage() {
-            Ok(apps) => apps,
-            Err(err) => {
-                self.record_error(format!("get_process_network_usage failed: {}", err));
-                Vec::new()
-            }
-        };
-        let interfaces = match self.monitor.get_interface_stats() {
-            Ok(ifaces) => ifaces,
             Err(err) => {
                 self.record_error(format!("get_interface_stats failed: {}", err));
-                Vec::new()
+                // Preserve last known good interface list instead of returning empty
+                let prev = self.dashboard_cache.read().ok();
+                (
+                    prev.as_ref().map(|p| p.interfaces.clone()).unwrap_or_default(),
+                    prev.and_then(|p| p.active_interface.clone()),
+                )
             }
         };
 
-        // 1. Update smoothed real-time speeds
-        let speed = {
-            let mut estimator = self.rate_estimator.write().unwrap();
-            estimator.update(rx_total, tx_total)
+        // 1. Only update smoothed speeds & accumulate deltas when system totals succeeded
+        //    so failed monitor calls never inject fake zero/reset samples.
+        let speed = match totals_res {
+            Ok((rx_total, tx_total)) => {
+                let speed = {
+                    let mut estimator = self.rate_estimator.write().unwrap();
+                    estimator.update(rx_total, tx_total)
+                };
+                if let Err(err) = self.storage.record_sample(rx_total, tx_total, &active_apps) {
+                    self.record_error(format!("record_sample failed: {}", err));
+                }
+                speed
+            }
+            Err(_) => self.get_current_speed(),
         };
 
-        // 2. Accumulate delta into local storage
-        let _ = self.storage.record_sample(rx_total, tx_total, &active_apps);
-
-        // 3. Assemble today's summary & top consuming applications
+        // 2. Assemble today's summary & top consuming applications
         let daily_summary = self.storage.get_today_telemetry();
         let all_apps = self.storage.get_app_usages(&DateRangeFilter::Today);
         let total_app_count = all_apps.len();
         let top_apps: Vec<AppUsage> = all_apps.into_iter().take(15).collect();
-
-        let active_interface = interfaces
-            .iter()
-            .find(|i| i.is_up && i.total_bytes > 0)
-            .map(|i| i.name.clone())
-            .or_else(|| interfaces.first().map(|i| i.name.clone()));
 
         let monthly_total_bytes = self.storage.get_current_month_total_bytes();
         let payload = DashboardPayload {
@@ -177,17 +188,8 @@ impl TelemetryEngine {
         custom_dir: Option<PathBuf>,
     ) -> Result<ExportRecord, String> {
         let apps = self.get_app_usages(&filter);
-        let (system_rx, system_tx) = match &filter {
-            DateRangeFilter::Today => {
-                let daily = self.storage.get_today_telemetry();
-                (daily.total_rx_bytes, daily.total_tx_bytes)
-            }
-            _ => {
-                let rx: u64 = apps.iter().map(|a| a.rx_bytes).sum();
-                let tx: u64 = apps.iter().map(|a| a.tx_bytes).sum();
-                (rx, tx)
-            }
-        };
+        // Always pull authoritative system-level totals from daily_buckets (never sum estimated app usage)
+        let (system_rx, system_tx) = self.storage.get_system_totals_for_filter(&filter);
         let target_dir = custom_dir.unwrap_or_else(|| self.storage.get_export_dir());
 
         let label = match &filter {
@@ -207,8 +209,10 @@ impl TelemetryEngine {
             system_tx,
         )?;
 
-        // Record in export history
-        let _ = self.storage.add_export_record(record.clone());
+        // Record in export history (log errors instead of silently ignoring)
+        if let Err(err) = self.storage.add_export_record(record.clone()) {
+            self.record_error(format!("add_export_record failed: {}", err));
+        }
 
         Ok(record)
     }

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -19,6 +19,8 @@ pub struct TelemetryEngine {
     rate_estimator: RwLock<RateEstimator>,
     dashboard_cache: RwLock<DashboardPayload>,
     is_running: AtomicBool,
+    worker_handle: Mutex<Option<JoinHandle<()>>>,
+    last_error: RwLock<Option<String>>,
     last_alert_state: RwLock<(String, String)>, // (YYYY-MM, "none" | "warning" | "exceeded")
 }
 
@@ -42,20 +44,54 @@ impl TelemetryEngine {
             rate_estimator,
             dashboard_cache,
             is_running: AtomicBool::new(false),
+            worker_handle: Mutex::new(None),
+            last_error: RwLock::new(None),
             last_alert_state: RwLock::new((String::new(), "none".to_string())),
         });
 
         // Perform initial baseline sample
-        let _ = engine.sample_once();
+        if let Err(err) = engine.sample_once() {
+            eprintln!("[nettrack-core] Initial sample failed: {}", err);
+        }
 
         Ok(engine)
     }
 
+    /// Retrieve the most recent sampling error, if any
+    pub fn get_last_error(&self) -> Option<String> {
+        self.last_error.read().ok().and_then(|g| g.clone())
+    }
+
+    fn record_error(&self, msg: String) {
+        eprintln!("[nettrack-core] {}", msg);
+        if let Ok(mut g) = self.last_error.write() {
+            *g = Some(msg);
+        }
+    }
+
     /// Execute a single telemetry sampling cycle
     pub fn sample_once(&self) -> Result<DashboardPayload, String> {
-        let (rx_total, tx_total) = self.monitor.get_system_totals().unwrap_or((0, 0));
-        let active_apps = self.monitor.get_process_network_usage().unwrap_or_default();
-        let interfaces = self.monitor.get_interface_stats().unwrap_or_default();
+        let (rx_total, tx_total) = match self.monitor.get_system_totals() {
+            Ok(totals) => totals,
+            Err(err) => {
+                self.record_error(format!("get_system_totals failed: {}", err));
+                (0, 0)
+            }
+        };
+        let active_apps = match self.monitor.get_process_network_usage() {
+            Ok(apps) => apps,
+            Err(err) => {
+                self.record_error(format!("get_process_network_usage failed: {}", err));
+                Vec::new()
+            }
+        };
+        let interfaces = match self.monitor.get_interface_stats() {
+            Ok(ifaces) => ifaces,
+            Err(err) => {
+                self.record_error(format!("get_interface_stats failed: {}", err));
+                Vec::new()
+            }
+        };
 
         // 1. Update smoothed real-time speeds
         let speed = {
@@ -269,33 +305,62 @@ impl TelemetryEngine {
         self.storage.update_settings(settings)
     }
 
-    /// Spawn background daemon polling thread
-    pub fn start_background_worker(self: &Arc<Self>) -> JoinHandle<()> {
-        self.is_running.store(true, Ordering::SeqCst);
+    /// Spawn background daemon polling thread (idempotent)
+    pub fn start_background_worker(self: &Arc<Self>) {
+        if self.is_running.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let engine = Arc::clone(self);
 
-        thread::spawn(move || {
+        let handle = thread::spawn(move || {
             while engine.is_running.load(Ordering::Relaxed) {
                 let interval_secs = engine.get_settings().polling_interval_secs.max(1);
-                let _ = engine.sample_once();
+                if let Err(err) = engine.sample_once() {
+                    engine.record_error(format!("Background sample failed: {}", err));
+                }
 
-                // Sample speeds every 1-2 seconds for responsive dials while batching disk updates
+                // Sample speeds every ~1s while checking shutdown every 100ms for fast exit
                 for _ in 0..interval_secs {
-                    if !engine.is_running.load(Ordering::Relaxed) {
-                        break;
+                    for _ in 0..10 {
+                        if !engine.is_running.load(Ordering::Relaxed) {
+                            return;
+                        }
+                        thread::sleep(Duration::from_millis(100));
                     }
-                    thread::sleep(Duration::from_secs(1));
-                    // Fast rate estimate tick
-                    let (rx, tx) = engine.monitor.get_system_totals().unwrap_or((0, 0));
-                    let mut est = engine.rate_estimator.write().unwrap();
-                    est.update(rx, tx);
+                    match engine.monitor.get_system_totals() {
+                        Ok((rx, tx)) => {
+                            if let Ok(mut est) = engine.rate_estimator.write() {
+                                est.update(rx, tx);
+                            }
+                        }
+                        Err(err) => {
+                            engine.record_error(format!("Rate tick failed: {}", err));
+                        }
+                    }
                 }
             }
-        })
+        });
+
+        if let Ok(mut guard) = self.worker_handle.lock() {
+            *guard = Some(handle);
+        }
     }
 
-    /// Stop background daemon polling thread
+    /// Stop background daemon polling thread and wait for clean exit
     pub fn stop_background_worker(&self) {
         self.is_running.store(false, Ordering::SeqCst);
+        if let Ok(mut guard) = self.worker_handle.lock() {
+            if let Some(handle) = guard.take() {
+                if handle.thread().id() != thread::current().id() {
+                    let _ = handle.join();
+                }
+            }
+        }
+    }
+}
+
+impl Drop for TelemetryEngine {
+    fn drop(&mut self) {
+        self.stop_background_worker();
     }
 }

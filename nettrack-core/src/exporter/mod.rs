@@ -69,8 +69,8 @@ impl Exporter {
                 0.0
             };
 
-            let safe_name = app.app_name.replace('"', "\"\"");
-            let safe_pkg = app.package_name.replace('"', "\"\"");
+            let safe_name = csv_escape(&app.app_name);
+            let safe_pkg = csv_escape(&app.package_name);
 
             out.push_str(&format!(
                 "\"{}\",\"{}\",\"{}\",\"{}\",\"{}\",{},{},{},{:.2}%\n",
@@ -146,7 +146,7 @@ impl Exporter {
    <Row>
     <Cell ss:StyleID="MetaLabel"><Data ss:Type="String">Date Range:</Data></Cell>
     <Cell><Data ss:Type="String">"##);
-        xml.push_str(date_range_label);
+        xml.push_str(&xml_escape(date_range_label));
         xml.push_str(r##"</Data></Cell>
    </Row>
    <Row>
@@ -222,7 +222,7 @@ impl Exporter {
         system_tx: u64,
     ) -> Result<ExportRecord, String> {
         let now = Local::now();
-        let timestamp = now.format("%Y%m%d_%H%M%S").to_string();
+        let timestamp = now.format("%Y%m%d_%H%M%S_%3f").to_string();
         let ext = match format {
             ExportFormat::Csv => "csv",
             ExportFormat::Xlsx => "xls", // Standard XML SpreadsheetML supported across Excel/Sheets
@@ -255,6 +255,18 @@ impl Exporter {
             date_range: date_range_label.to_string(),
         })
     }
+}
+
+fn csv_escape(input: &str) -> String {
+    let trimmed = input.trim_start();
+    let neutralized = if trimmed.starts_with(['=', '+', '-', '@'])
+        || input.starts_with(['\t', '\r'])
+    {
+        format!("'{}", input)
+    } else {
+        input.to_string()
+    };
+    neutralized.replace('"', "\"\"")
 }
 
 fn xml_escape(input: &str) -> String {

@@ -282,3 +282,21 @@ fn test_historical_date_filter_summary_does_not_leak_today() {
 
     let _ = std::fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn test_diagnostics_ring_buffer_and_metadata() {
+    use nettrack_core::diagnostics::{get_recent_logs, log_event, LogCategory, LogLevel};
+    log_event(LogCategory::Sampling, LogLevel::Info, "test telemetry event");
+    let logs = get_recent_logs();
+    assert!(logs.iter().any(|l| l.message == "test telemetry event"));
+
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_meta_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let engine = nettrack_core::TelemetryEngine::with_storage_dir(temp_dir.clone())
+        .expect("Create engine");
+    let payload = engine.sample_once().expect("Sample");
+    assert!(!payload.metadata.source.is_empty());
+    assert!(payload.metadata.measured_at_millis > 0);
+    let _ = std::fs::remove_dir_all(temp_dir);
+}

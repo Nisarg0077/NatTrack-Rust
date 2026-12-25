@@ -12,8 +12,12 @@ use windows_sys::Win32::NetworkManagement::IpHelper::{
     TCP_TABLE_OWNER_PID_CONNECTIONS, UDP_TABLE_OWNER_PID,
 };
 use windows_sys::Win32::Networking::WinSock::{AF_INET, AF_INET6};
+use windows_sys::Win32::Security::{
+    GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
+};
 use windows_sys::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
+    GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW,
+    PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
 use crate::models::{AppUsage, InterfaceType, NetworkInterfaceStats};
@@ -27,6 +31,37 @@ impl WindowsNetworkMonitor {
     pub fn new() -> Self {
         Self {
             pid_cache: RwLock::new(HashMap::new()),
+        }
+    }
+
+    /// Returns true if the current process holds an elevated Administrator token.
+    /// Required before enabling a future kernel ETW (`Microsoft-Windows-Kernel-Network`) session.
+    pub fn is_process_elevated() -> bool {
+        unsafe {
+            let mut token = std::ptr::null_mut();
+            if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+                return false;
+            }
+            let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+            let mut returned_len = 0u32;
+            let ok = GetTokenInformation(
+                token,
+                TokenElevation,
+                &mut elevation as *mut _ as *mut _,
+                std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+                &mut returned_len,
+            );
+            CloseHandle(token);
+            ok != 0 && elevation.TokenIsElevated != 0
+        }
+    }
+
+    /// Human-readable description of the active Windows attribution capability.
+    pub fn attribution_backend_status() -> &'static str {
+        if Self::is_process_elevated() {
+            "Elevated (ETW-capable; socket-table estimation active until ETW collector lands)"
+        } else {
+            "Standard user (socket-table estimation; run elevated for future ETW support)"
         }
     }
 

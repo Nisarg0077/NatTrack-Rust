@@ -2,13 +2,21 @@ import React, { useState } from 'react';
 import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Clock, Flame, Layers } from 'lucide-react';
 import { WinUICard, WinUIProgressBar } from './WinUIComponents';
 import { TrafficDonutChart } from '../../components/common/TrafficDonutChart';
+import { AppIcon } from '../../components/common/AppIcon';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
-import type { AppUsage, DashboardPayload, DateRangeFilter } from '../../types/telemetry';
+import type {
+  AppUsage,
+  DailyTelemetry,
+  DashboardPayload,
+  DateRangeFilter,
+} from '../../types/telemetry';
 
 export interface WinUIAnalyticsProps {
   data: DashboardPayload | null;
+  filteredSummary?: DailyTelemetry | null;
   apps?: AppUsage[];
   filter?: DateRangeFilter;
+  onSelectApp?: (app: AppUsage) => void;
 }
 
 const FILTER_LABELS: Record<DateRangeFilter, string> = {
@@ -18,38 +26,50 @@ const FILTER_LABELS: Record<DateRangeFilter, string> = {
   '30d': 'Last 30 Days',
 };
 
+const DAY_SEGMENTS = [
+  { label: 'Night', range: '00–06', start: 0, end: 6 },
+  { label: 'Morning', range: '06–12', start: 6, end: 12 },
+  { label: 'Afternoon', range: '12–18', start: 12, end: 18 },
+  { label: 'Evening', range: '18–24', start: 18, end: 24 },
+];
+
 export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
   data,
+  filteredSummary,
   apps,
   filter = 'today',
+  onSelectApp,
 }) => {
   const [hoveredHour, setHoveredHour] = useState<number | null>(null);
 
-  const hourly = data?.daily_summary.hourly_distribution || new Array(24).fill(0);
-  const maxHourBytes = Math.max(...hourly, 1);
-  const peakHour = data?.daily_summary.peak_hour ?? 0;
-
   const isToday = filter === 'today';
+  const activeSummary = !isToday && filteredSummary ? filteredSummary : data?.daily_summary;
+  const hourly = activeSummary?.hourly_distribution || new Array(24).fill(0);
+  const maxHourBytes = Math.max(...hourly, 1);
+  const peakHour = activeSummary?.peak_hour ?? 0;
+
   const filteredApps = apps ?? data?.top_apps ?? [];
-  const totalRx = isToday
-    ? data?.daily_summary.total_rx_bytes || 0
-    : filteredApps.reduce((acc, a) => acc + a.rx_bytes, 0);
-  const totalTx = isToday
-    ? data?.daily_summary.total_tx_bytes || 0
-    : filteredApps.reduce((acc, a) => acc + a.tx_bytes, 0);
-  const total = totalRx + totalTx;
+  const totalRx = activeSummary?.total_rx_bytes ?? 0;
+  const totalTx = activeSummary?.total_tx_bytes ?? 0;
+  const total = activeSummary?.total_combined_bytes ?? totalRx + totalTx;
 
   const rxNum = total > 0 ? (totalRx / total) * 100 : 0;
   const txNum = total > 0 ? (totalTx / total) * 100 : 0;
 
   const activeHoursCount = hourly.filter((b) => b > 0).length;
-  const hourlyAvg = activeHoursCount > 0 ? (data?.daily_summary.total_combined_bytes || 0) / activeHoursCount : 0;
+  const hourlyAvg = activeHoursCount > 0 ? total / activeHoursCount : 0;
   const topApps = filteredApps.slice(0, 6);
-  const appsTotal = topApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
+  const appsTotal = filteredApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
   const periodLabel = FILTER_LABELS[filter] || 'Today';
 
   const activeHourIndex = hoveredHour !== null ? hoveredHour : peakHour;
   const activeHourBytes = hourly[activeHourIndex] || 0;
+
+  const segmentTotals = DAY_SEGMENTS.map((seg) => ({
+    ...seg,
+    bytes: hourly.slice(seg.start, seg.end).reduce((sum, b) => sum + b, 0),
+  }));
+  const maxSegmentBytes = Math.max(...segmentTotals.map((s) => s.bytes), 1);
 
   return (
     <div className="space-y-4">
@@ -57,7 +77,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           {
-            label: 'Total Volume',
+            label: `Total Volume (${periodLabel})`,
             value: formatBytes(total),
             icon: <Activity size={14} style={{ color: 'var(--win-accent)' }} />,
           },
@@ -78,9 +98,9 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
           },
         ].map((item) => (
           <WinUICard key={item.label} className="py-3 px-4">
-            <div className="flex items-center justify-between text-[11px] text-[var(--win-text-secondary)]">
-              <span>{item.label}</span>
-              {item.icon}
+            <div className="flex items-center justify-between text-[11px] text-[var(--win-text-secondary)] gap-2">
+              <span className="truncate">{item.label}</span>
+              <span className="shrink-0">{item.icon}</span>
             </div>
             <div className="text-[15px] font-semibold tabular-nums mt-1 text-[var(--win-text-primary)] truncate">
               {item.value}
@@ -92,7 +112,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
       {/* 1. 24-Hour Bandwidth Distribution */}
       <WinUICard
         title="24-Hour Bandwidth Distribution"
-        subtitle="Hover any hourly bar to inspect volume and daily share"
+        subtitle={`Hover any bar to inspect hourly volume and share • ${periodLabel}`}
         action={
           <div className="px-3 py-1 rounded-lg bg-[var(--win-layer)] border border-[var(--win-stroke)] text-[12px] font-mono tabular-nums">
             <span className="text-[var(--win-text-secondary)]">
@@ -140,14 +160,14 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
                     className="w-full rounded-t-[4px] transition-all duration-150"
                     style={{
                       height: `${heightPct}%`,
-                      backgroundColor: isHovered
+                      background: isHovered
                         ? 'var(--win-accent-hover)'
                         : isPeak
                           ? 'var(--win-accent)'
                           : bytes > 0
-                            ? 'var(--win-subtle-hover)'
+                            ? 'linear-gradient(180deg, color-mix(in srgb, var(--win-accent) 70%, transparent) 0%, color-mix(in srgb, var(--win-accent) 28%, transparent) 100%)'
                             : 'var(--win-subtle)',
-                      opacity: isHovered || isPeak ? 1 : bytes > 0 ? 0.85 : 0.45,
+                      opacity: isHovered || isPeak ? 1 : bytes > 0 ? 0.9 : 0.4,
                     }}
                   />
                   {hour % 3 === 0 && (
@@ -159,6 +179,36 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
               );
             })}
           </div>
+        </div>
+
+        {/* Time-of-Day Breakdown Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 mt-2 border-t border-[var(--win-stroke)]">
+          {segmentTotals.map((seg) => {
+            const pct = total > 0 ? (seg.bytes / total) * 100 : 0;
+            const isTop = seg.bytes > 0 && seg.bytes === maxSegmentBytes;
+            return (
+              <div
+                key={seg.label}
+                className="p-2.5 rounded-[10px] bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-1.5"
+              >
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className={isTop ? 'font-semibold text-[var(--win-text-primary)]' : 'text-[var(--win-text-secondary)]'}>
+                    {seg.label}
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--win-text-tertiary)]">
+                    {seg.range}
+                  </span>
+                </div>
+                <div className="text-[12px] font-semibold font-mono tabular-nums">
+                  {formatBytes(seg.bytes)}{' '}
+                  <span className="text-[10px] font-normal text-[var(--win-text-tertiary)]">
+                    ({pct.toFixed(0)}%)
+                  </span>
+                </div>
+                <WinUIProgressBar value={pct} tone={isTop ? 'accent' : 'success'} />
+              </div>
+            );
+          })}
         </div>
       </WinUICard>
 
@@ -206,25 +256,39 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
           </div>
         </WinUICard>
 
-        <WinUICard title="Top App Usage Share" subtitle={`Bandwidth share by app (${periodLabel})`}>
+        <WinUICard title="Top App Usage Share" subtitle={`Click an app to inspect details • ${periodLabel}`}>
           {topApps.length === 0 ? (
             <div className="py-8 text-center text-[12px] text-[var(--win-text-tertiary)]">
               No per-app traffic recorded yet
             </div>
           ) : (
-            <div className="space-y-2.5 mt-1">
+            <div className="space-y-2 mt-1">
               {topApps.map((app) => {
                 const pct = Math.min(100, (app.total_bytes / appsTotal) * 100);
                 return (
-                  <div key={app.package_name} className="space-y-1">
+                  <button
+                    key={app.package_name}
+                    type="button"
+                    onClick={() => onSelectApp?.(app)}
+                    className="w-full text-left p-2 -mx-2 rounded-[8px] hover:bg-[var(--win-subtle)] transition-colors space-y-1.5 cursor-pointer"
+                  >
                     <div className="flex items-center justify-between gap-2 text-[12px]">
-                      <span className="font-medium truncate">{app.app_name}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <AppIcon
+                          packageName={app.package_name}
+                          appName={app.app_name}
+                          initialIcon={app.icon_base64}
+                          className="w-6 h-6 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[10px] shrink-0"
+                          fallbackColor="var(--win-accent)"
+                        />
+                        <span className="font-medium truncate">{app.app_name}</span>
+                      </div>
                       <span className="font-mono text-[11px] text-[var(--win-text-secondary)] shrink-0 tabular-nums">
                         {formatBytes(app.total_bytes)} • {pct.toFixed(1)}%
                       </span>
                     </div>
                     <WinUIProgressBar value={pct} tone="accent" />
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -256,9 +320,22 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
                   </div>
                 </div>
               </div>
-              <span className="font-mono font-semibold shrink-0 tabular-nums">
-                {formatBytes(iface.total_bytes)}
-              </span>
+              <div className="flex flex-col items-end gap-1 shrink-0">
+                <span className="font-mono font-semibold tabular-nums">
+                  {formatBytes(iface.total_bytes)}
+                </span>
+                <span
+                  className="px-2 py-0.5 rounded-full text-[9.5px] font-semibold"
+                  style={{
+                    backgroundColor: iface.is_up
+                      ? 'color-mix(in srgb, var(--win-success) 16%, transparent)'
+                      : 'var(--win-subtle)',
+                    color: iface.is_up ? 'var(--win-success)' : 'var(--win-text-tertiary)',
+                  }}
+                >
+                  {iface.is_up ? 'Online' : 'Offline'}
+                </span>
+              </div>
             </div>
           ))}
         </div>

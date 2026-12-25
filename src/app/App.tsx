@@ -83,8 +83,10 @@ export default function App() {
           {currentTab === 'analytics' && (
             <MaterialAnalytics
               data={telemetry.dashboard}
+              filteredSummary={telemetry.filteredSummary}
               apps={telemetry.apps}
               filter={telemetry.filter}
+              onSelectApp={telemetry.setSelectedApp}
             />
           )}
           {currentTab === 'export' && (
@@ -169,8 +171,10 @@ export default function App() {
         {currentTab === 'analytics' && (
           <WinUIAnalytics
             data={telemetry.dashboard}
+            filteredSummary={telemetry.filteredSummary}
             apps={telemetry.apps}
             filter={telemetry.filter}
+            onSelectApp={telemetry.setSelectedApp}
           />
         )}
         {currentTab === 'export' && (

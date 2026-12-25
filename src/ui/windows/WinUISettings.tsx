@@ -354,6 +354,14 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
               {diagnostics?.is_temp_fallback ? ' (Temp fallback)' : ''}
             </span>
           </div>
+          {diagnostics?.data_dir && (
+            <div className="py-2 flex justify-between items-start gap-4">
+              <span className="text-[var(--win-text-secondary)] shrink-0">Storage Path</span>
+              <span className="font-mono text-right break-all opacity-80">
+                {diagnostics.data_dir}
+              </span>
+            </div>
+          )}
           <div className="py-2 flex justify-between items-start gap-4">
             <span className="text-[var(--win-text-secondary)] shrink-0">Engine Status</span>
             {diagnostics?.last_error ? (

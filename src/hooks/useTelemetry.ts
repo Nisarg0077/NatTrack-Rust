@@ -5,6 +5,7 @@ import { checkGitHubReleaseUpdate } from '../services/updater';
 import { formatBytes } from '../utils/formatters';
 import type {
   DashboardPayload,
+  DailyTelemetry,
   AppUsage,
   ExportRecord,
   DatabaseBackupRecord,
@@ -36,6 +37,7 @@ export function useTelemetry() {
   const dashboardRef = useRef<DashboardPayload | null>(null);
   dashboardRef.current = dashboard;
   const [apps, setApps] = useState<AppUsage[]>([]);
+  const [filteredSummary, setFilteredSummary] = useState<DailyTelemetry | null>(null);
   const [exportHistory, setExportHistory] = useState<ExportRecord[]>([]);
   const [databaseBackups, setDatabaseBackups] = useState<DatabaseBackupRecord[]>([]);
   const [storagePaths, setStoragePaths] = useState<StoragePathsInfo | null>(null);
@@ -113,6 +115,10 @@ export function useTelemetry() {
       const prev = prevAndroidPermsRef.current;
       prevAndroidPermsRef.current = perms;
       setAndroidPermissions(perms);
+
+      if (perms.verified === false) {
+        return;
+      }
 
       if (openIfMissing && (!perms.usageStats || !perms.notifications)) {
         setShowPermissionPrompt(true);
@@ -252,12 +258,18 @@ export function useTelemetry() {
     refreshAndroidPermissions,
   ]);
 
-  // Real-time 1-second speed polling + periodic quota threshold check
+  // Real-time 1-second speed polling + periodic quota threshold check + failure health tracking
   useEffect(() => {
     let tickCount = 0;
+    let consecutiveFailures = 0;
+    let warnedStale = false;
     const timer = setInterval(async () => {
       try {
         const speed = await TauriClient.getRealtime();
+        if (consecutiveFailures > 0) {
+          consecutiveFailures = 0;
+          warnedStale = false;
+        }
         setDashboard((prev) => (prev ? { ...prev, speed } : prev));
         setRxHistory((prev) => [...prev.slice(-20), speed.current_rx_bps]);
         setTxHistory((prev) => [...prev.slice(-20), speed.current_tx_bps]);
@@ -285,8 +297,18 @@ export function useTelemetry() {
             }
           }
         }
-      } catch {
-        // Ignore transient polling drops
+      } catch (err) {
+        consecutiveFailures += 1;
+        console.warn(`[NetTrack] Telemetry poll failure #${consecutiveFailures}:`, err);
+        if (consecutiveFailures >= 5 && !warnedStale) {
+          warnedStale = true;
+          setNotification({
+            id: `poll-stale-${Date.now()}`,
+            type: 'error',
+            title: 'Live Telemetry Interrupted',
+            message: 'Unable to reach the native telemetry engine. Retrying automatically...',
+          });
+        }
       }
     }, 1000);
 
@@ -296,8 +318,14 @@ export function useTelemetry() {
   const handleFilterChange = useCallback(async (nextFilter: DateRangeFilter) => {
     setFilter(nextFilter);
     try {
-      const updatedApps = await TauriClient.getApps(nextFilter);
+      const [updatedApps, summary] = await Promise.all([
+        TauriClient.getApps(nextFilter),
+        nextFilter === 'today'
+          ? Promise.resolve(null)
+          : TauriClient.getTelemetrySummary(nextFilter),
+      ]);
       setApps(updatedApps);
+      setFilteredSummary(summary);
     } catch (err: any) {
       setNotification({
         id: 'filter-err',
@@ -311,12 +339,14 @@ export function useTelemetry() {
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const [dash, appList] = await Promise.all([
+      const [dash, appList, summary] = await Promise.all([
         TauriClient.refreshTelemetry(),
         TauriClient.getApps(filter),
+        filter === 'today' ? Promise.resolve(null) : TauriClient.getTelemetrySummary(filter),
       ]);
       setDashboard(dash);
       setApps(appList);
+      setFilteredSummary(summary);
       setNotification({
         id: `refresh-${Date.now()}`,
         type: 'success',
@@ -599,6 +629,7 @@ export function useTelemetry() {
 
   return {
     dashboard,
+    filteredSummary,
     apps,
     exportHistory,
     databaseBackups,

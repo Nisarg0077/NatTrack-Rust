@@ -542,6 +542,16 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
                 {diagnostics?.is_temp_fallback ? ' (Temp)' : ''}
               </span>
             </div>
+            {diagnostics?.data_dir && (
+              <div className="flex justify-between items-start gap-3 py-1">
+                <span className="shrink-0" style={{ color: 'var(--m3-on-surface-variant)' }}>
+                  Storage Path
+                </span>
+                <span className="font-mono text-right break-all opacity-80">
+                  {diagnostics.data_dir}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between items-start gap-3 py-1">
               <span className="shrink-0" style={{ color: 'var(--m3-on-surface-variant)' }}>
                 Engine Status

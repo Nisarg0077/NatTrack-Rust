@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import type {
   DashboardPayload,
+  DailyTelemetry,
   RealtimeSpeed,
   AppUsage,
   ExportRecord,
@@ -26,6 +27,13 @@ export class TauriClient {
       return this.mockDashboard();
     }
     return await invoke<DashboardPayload>('get_dashboard');
+  }
+
+  static async getTelemetrySummary(filter: DateRangeFilter = 'today'): Promise<DailyTelemetry> {
+    if (!this.isTauriAvailable()) {
+      return this.mockDashboard().daily_summary;
+    }
+    return await invoke<DailyTelemetry>('get_telemetry_summary', { filter });
   }
 
   static async getRealtime(): Promise<RealtimeSpeed> {

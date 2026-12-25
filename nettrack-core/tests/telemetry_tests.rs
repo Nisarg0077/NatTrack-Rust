@@ -217,3 +217,129 @@ fn test_backup_restore_validation() {
 
     let _ = std::fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn test_system_totals_independent_of_app_totals_and_counter_reset() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_nt005_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    // Empty active apps list: system traffic still gets recorded authoritatively
+    storage.record_sample(1000, 500, &[]).expect("Baseline");
+    storage
+        .record_sample(1000 + 3 * 1024 * 1024, 500 + 1024 * 1024, &[])
+        .expect("Delta with no apps");
+
+    // Counter reset (lower values than previous): treated as new boot counters without panic
+    storage
+        .record_sample(512 * 1024, 256 * 1024, &[])
+        .expect("Counter reset");
+
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let (sys_rx, sys_tx) = storage.get_system_totals_for_filter(&DateRangeFilter::Custom {
+        start: today.clone(),
+        end: today,
+    });
+    assert_eq!(sys_rx, 3 * 1024 * 1024 + 512 * 1024);
+    assert_eq!(sys_tx, 1024 * 1024 + 256 * 1024);
+    assert_eq!(storage.get_app_usages(&DateRangeFilter::Today).len(), 0);
+
+    // RateEstimator counter-reset returns zero spike safely
+    let mut estimator = RateEstimator::new(0.35);
+    estimator.update(10_000_000, 5_000_000);
+    std::thread::sleep(Duration::from_millis(20));
+    let reset_speed = estimator.update(1000, 500);
+    assert_eq!(reset_speed.current_rx_bps, 0.0);
+    assert_eq!(reset_speed.current_tx_bps, 0.0);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_historical_date_filter_summary_does_not_leak_today() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_issue2_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    // Record data for Today only
+    storage.record_sample(1000, 1000, &[]).expect("Baseline");
+    storage
+        .record_sample(1000 + 5 * 1024 * 1024, 1000 + 2 * 1024 * 1024, &[])
+        .expect("Today delta");
+
+    let today_summary = storage.get_telemetry_summary_for_filter(&DateRangeFilter::Today);
+    assert_eq!(today_summary.total_rx_bytes, 5 * 1024 * 1024);
+    assert_eq!(today_summary.total_tx_bytes, 2 * 1024 * 1024);
+
+    // Yesterday has no recorded bucket — must return 0, not Today's data
+    let yesterday_summary = storage.get_telemetry_summary_for_filter(&DateRangeFilter::Yesterday);
+    assert_eq!(yesterday_summary.date, "Yesterday");
+    assert_eq!(yesterday_summary.total_rx_bytes, 0);
+    assert_eq!(yesterday_summary.total_tx_bytes, 0);
+    assert_eq!(yesterday_summary.total_combined_bytes, 0);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_diagnostics_ring_buffer_and_metadata() {
+    use nettrack_core::diagnostics::{get_recent_logs, log_event, LogCategory, LogLevel};
+    log_event(LogCategory::Sampling, LogLevel::Info, "test telemetry event");
+    let logs = get_recent_logs();
+    assert!(logs.iter().any(|l| l.message == "test telemetry event"));
+
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_meta_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let engine = nettrack_core::TelemetryEngine::with_storage_dir(temp_dir.clone())
+        .expect("Create engine");
+    let payload = engine.sample_once().expect("Sample");
+    assert!(!payload.metadata.source.is_empty());
+    assert!(payload.metadata.measured_at_millis > 0);
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_etw_kernel_network_event_parser() {
+    use nettrack_core::monitor::windows_etw::{parse_kernel_network_event, NetworkDirection};
+
+    let make_payload = |pid: u32, size: u32| -> [u8; 8] {
+        let mut buf = [0u8; 8];
+        buf[0..4].copy_from_slice(&pid.to_le_bytes());
+        buf[4..8].copy_from_slice(&size.to_le_bytes());
+        buf
+    };
+
+    // TCPv4 Send (opcode 10)
+    let tx4 = parse_kernel_network_event(10, &make_payload(1234, 4096)).unwrap();
+    assert_eq!(tx4.pid, 1234);
+    assert_eq!(tx4.direction, NetworkDirection::Tx);
+    assert_eq!(tx4.size_bytes, 4096);
+
+    // TCPv4 Recv (opcode 11)
+    let rx4 = parse_kernel_network_event(11, &make_payload(5678, 8192)).unwrap();
+    assert_eq!(rx4.pid, 5678);
+    assert_eq!(rx4.direction, NetworkDirection::Rx);
+    assert_eq!(rx4.size_bytes, 8192);
+
+    // TCPv6 Send (opcode 26), UDPv4 Recv (opcode 43), UDPv6 Send (opcode 58)
+    assert_eq!(
+        parse_kernel_network_event(26, &make_payload(42, 512)).unwrap().direction,
+        NetworkDirection::Tx
+    );
+    assert_eq!(
+        parse_kernel_network_event(43, &make_payload(42, 256)).unwrap().direction,
+        NetworkDirection::Rx
+    );
+    assert_eq!(
+        parse_kernel_network_event(58, &make_payload(42, 128)).unwrap().direction,
+        NetworkDirection::Tx
+    );
+
+    // Ignored / invalid cases
+    assert!(parse_kernel_network_event(99, &make_payload(42, 128)).is_none());
+    assert!(parse_kernel_network_event(10, &[0u8; 4]).is_none());
+    assert!(parse_kernel_network_event(10, &make_payload(42, 0)).is_none());
+}

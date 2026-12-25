@@ -158,6 +158,15 @@ impl Default for TelemetrySettings {
     }
 }
 
+/// Source transparency metadata attached to each dashboard snapshot
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct TelemetryMetadata {
+    pub source: String,
+    pub measured_at_millis: i64,
+    pub is_estimated: bool,
+    pub is_partial: bool,
+}
+
 /// Complete dashboard state payload returned to the UI
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct DashboardPayload {
@@ -170,6 +179,8 @@ pub struct DashboardPayload {
     pub top_apps: Vec<AppUsage>,
     pub total_app_count: usize,
     pub last_updated_millis: i64,
+    #[serde(default)]
+    pub metadata: TelemetryMetadata,
 }
 
 /// Metadata for an exported/imported full database backup file

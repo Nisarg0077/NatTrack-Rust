@@ -1,4 +1,5 @@
 pub mod analytics;
+pub mod diagnostics;
 pub mod engine;
 pub mod exporter;
 pub mod models;

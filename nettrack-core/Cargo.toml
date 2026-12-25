@@ -1,6 +1,6 @@
 [package]
 name = "nettrack-core"
-version = "1.1.0"
+version = "2.0.0"
 edition = "2021"
 authors = ["NetTrack Team"]
 description = "High-performance network telemetry, data usage tracking and analytics engine in Rust"
@@ -20,6 +20,8 @@ windows-sys = { version = "0.59", features = [
     "Win32_System_Threading",
     "Win32_System_ProcessStatus",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Diagnostics_Etw",
+    "Win32_System_Time",
     "Win32_Security",
 ] }
 

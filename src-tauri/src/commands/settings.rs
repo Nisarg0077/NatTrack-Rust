@@ -19,16 +19,18 @@ pub struct DiagnosticsInfo {
     pub schema_version: i64,
     pub last_error: Option<String>,
     pub is_temp_fallback: bool,
+    pub data_dir: String,
 }
 
 #[tauri::command]
 pub fn get_diagnostics(service: State<'_, TelemetryService>) -> DiagnosticsInfo {
-    let export_dir = service.get_export_dir();
-    let is_temp_fallback = export_dir.starts_with(std::env::temp_dir());
+    let data_dir_path = service.get_data_dir();
+    let is_temp_fallback = data_dir_path.starts_with(std::env::temp_dir());
     DiagnosticsInfo {
         schema_version: service.get_schema_version(),
         last_error: service.get_last_error(),
         is_temp_fallback,
+        data_dir: data_dir_path.to_string_lossy().to_string(),
     }
 }
 

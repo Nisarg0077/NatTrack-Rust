@@ -128,40 +128,59 @@ impl TelemetryStorage {
 
     const CURRENT_SCHEMA_VERSION: i64 = 1;
 
+    /// Ordered transactional SQLite migrations.
+    /// Append new (target_version, sql) entries here when evolving the schema.
+    const MIGRATIONS: &'static [(i64, &'static str)] = &[(
+        1,
+        "CREATE TABLE IF NOT EXISTS daily_buckets (
+             date TEXT PRIMARY KEY,
+             total_rx_bytes INTEGER NOT NULL,
+             total_tx_bytes INTEGER NOT NULL,
+             hourly_rx TEXT NOT NULL,
+             hourly_tx TEXT NOT NULL
+         );
+         CREATE TABLE IF NOT EXISTS app_daily_usage (
+             date TEXT NOT NULL,
+             package_name TEXT NOT NULL,
+             app_name TEXT NOT NULL,
+             rx_bytes INTEGER NOT NULL,
+             tx_bytes INTEGER NOT NULL,
+             total_bytes INTEGER NOT NULL,
+             last_seen_millis INTEGER NOT NULL,
+             foreground_time_ms INTEGER,
+             PRIMARY KEY (date, package_name)
+         );",
+    )];
+
     fn init_db_schema(conn: &Connection) -> Result<(), String> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
-             PRAGMA synchronous = NORMAL;
-             CREATE TABLE IF NOT EXISTS daily_buckets (
-                 date TEXT PRIMARY KEY,
-                 total_rx_bytes INTEGER NOT NULL,
-                 total_tx_bytes INTEGER NOT NULL,
-                 hourly_rx TEXT NOT NULL,
-                 hourly_tx TEXT NOT NULL
-             );
-             CREATE TABLE IF NOT EXISTS app_daily_usage (
-                 date TEXT NOT NULL,
-                 package_name TEXT NOT NULL,
-                 app_name TEXT NOT NULL,
-                 rx_bytes INTEGER NOT NULL,
-                 tx_bytes INTEGER NOT NULL,
-                 total_bytes INTEGER NOT NULL,
-                 last_seen_millis INTEGER NOT NULL,
-                 foreground_time_ms INTEGER,
-                 PRIMARY KEY (date, package_name)
-             );",
+             PRAGMA synchronous = NORMAL;",
         )
-        .map_err(|e| format!("SQLite schema init failed: {}", e))?;
+        .map_err(|e| format!("SQLite pragma init failed: {}", e))?;
 
-        let version: i64 = conn
+        Self::run_migrations(conn)
+    }
+
+    fn run_migrations(conn: &Connection) -> Result<(), String> {
+        let current: i64 = conn
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap_or(0);
-        if version < Self::CURRENT_SCHEMA_VERSION {
-            conn.execute_batch(&format!(
-                "PRAGMA user_version = {};",
-                Self::CURRENT_SCHEMA_VERSION
-            ))
-            .map_err(|e| format!("SQLite schema version update failed: {}", e))?;
+
+        for &(target_version, sql) in Self::MIGRATIONS {
+            if current < target_version {
+                conn.execute_batch(&format!(
+                    "BEGIN IMMEDIATE;
+                     {}
+                     PRAGMA user_version = {};
+                     COMMIT;",
+                    sql, target_version
+                ))
+                .map_err(|e| {
+                    let _ = conn.execute_batch("ROLLBACK;");
+                    format!("SQLite migration to v{} failed: {}", target_version, e)
+                })?;
+            }
         }
         Ok(())
     }
@@ -819,6 +838,150 @@ impl TelemetryStorage {
         }
 
         db_total.saturating_add(today_total)
+    }
+
+    /// Return authoritative system-level (RX, TX) totals from `daily_buckets`
+    /// (plus live `today_cache` when today is in range), independent of per-app estimates.
+    pub fn get_system_totals_for_filter(&self, filter: &DateRangeFilter) -> (u64, u64) {
+        let today_bucket = self.today_cache.read().unwrap().clone();
+        let today_str = today_bucket.date.clone();
+
+        if let DateRangeFilter::Custom { start, end } = filter {
+            let (norm_start, norm_end) = if start <= end {
+                (start.as_str(), end.as_str())
+            } else {
+                (end.as_str(), start.as_str())
+            };
+            let mut rx_total: u64 = 0;
+            let mut tx_total: u64 = 0;
+
+            if let Ok(conn) = self.db.lock() {
+                if let Ok(mut stmt) = conn.prepare(
+                    "SELECT COALESCE(SUM(total_rx_bytes), 0), COALESCE(SUM(total_tx_bytes), 0)
+                     FROM daily_buckets
+                     WHERE date BETWEEN ?1 AND ?2 AND date != ?3",
+                ) {
+                    if let Ok((db_rx, db_tx)) = stmt.query_row(
+                        params![norm_start, norm_end, today_str],
+                        |row| {
+                            Ok((
+                                row.get::<_, i64>(0)?.max(0) as u64,
+                                row.get::<_, i64>(1)?.max(0) as u64,
+                            ))
+                        },
+                    ) {
+                        rx_total = rx_total.saturating_add(db_rx);
+                        tx_total = tx_total.saturating_add(db_tx);
+                    }
+                }
+            }
+
+            if today_str.as_str() >= norm_start && today_str.as_str() <= norm_end {
+                rx_total = rx_total.saturating_add(today_bucket.total_rx_bytes);
+                tx_total = tx_total.saturating_add(today_bucket.total_tx_bytes);
+            }
+
+            return (rx_total, tx_total);
+        }
+
+        let dates = self.resolve_dates_for_filter(filter);
+        let mut rx_total: u64 = 0;
+        let mut tx_total: u64 = 0;
+
+        for date in dates {
+            if let Some(bucket) = self.load_day_bucket(&date) {
+                rx_total = rx_total.saturating_add(bucket.total_rx_bytes);
+                tx_total = tx_total.saturating_add(bucket.total_tx_bytes);
+            }
+        }
+
+        (rx_total, tx_total)
+    }
+
+    /// Aggregate authoritative system-level telemetry (RX/TX totals, 24h distribution,
+    /// and peak hour) across the requested date range filter.
+    pub fn get_telemetry_summary_for_filter(&self, filter: &DateRangeFilter) -> DailyTelemetry {
+        if matches!(filter, DateRangeFilter::Today) {
+            return self.get_today_telemetry();
+        }
+
+        let mut total_rx: u64 = 0;
+        let mut total_tx: u64 = 0;
+        let mut hourly = [0u64; 24];
+
+        let label = match filter {
+            DateRangeFilter::Today => unreachable!(),
+            DateRangeFilter::Yesterday => "Yesterday".to_string(),
+            DateRangeFilter::Last7Days => "Last 7 Days".to_string(),
+            DateRangeFilter::Last30Days => "Last 30 Days".to_string(),
+            DateRangeFilter::Custom { start, end } => format!("{} to {}", start, end),
+        };
+
+        let dates = match filter {
+            DateRangeFilter::Custom { start, end } => {
+                let (norm_start, norm_end) = if start <= end {
+                    (start.as_str(), end.as_str())
+                } else {
+                    (end.as_str(), start.as_str())
+                };
+                let mut list: Vec<String> = Vec::new();
+                if let Ok(conn) = self.db.lock() {
+                    if let Ok(mut stmt) = conn.prepare(
+                        "SELECT date FROM daily_buckets WHERE date BETWEEN ?1 AND ?2 ORDER BY date ASC",
+                    ) {
+                        if let Ok(rows) = stmt.query_map(params![norm_start, norm_end], |r| {
+                            r.get::<_, String>(0)
+                        }) {
+                            list = rows.flatten().collect();
+                        }
+                    }
+                }
+                let today_str = self
+                    .today_cache
+                    .read()
+                    .map(|t| t.date.clone())
+                    .unwrap_or_default();
+                if today_str.as_str() >= norm_start
+                    && today_str.as_str() <= norm_end
+                    && !list.iter().any(|d| d == &today_str)
+                {
+                    list.push(today_str);
+                }
+                list
+            }
+            _ => self.resolve_dates_for_filter(filter),
+        };
+
+        for date in dates {
+            if let Some(bucket) = self.load_day_bucket(&date) {
+                total_rx = total_rx.saturating_add(bucket.total_rx_bytes);
+                total_tx = total_tx.saturating_add(bucket.total_tx_bytes);
+                for h in 0..24 {
+                    hourly[h] = hourly[h]
+                        .saturating_add(bucket.hourly_rx[h])
+                        .saturating_add(bucket.hourly_tx[h]);
+                }
+            }
+        }
+
+        let mut peak_hour = 0u8;
+        let mut peak_hour_bytes = 0u64;
+        for (h, &bytes) in hourly.iter().enumerate() {
+            if bytes > peak_hour_bytes {
+                peak_hour_bytes = bytes;
+                peak_hour = h as u8;
+            }
+        }
+
+        DailyTelemetry {
+            date: label,
+            total_rx_bytes: total_rx,
+            total_tx_bytes: total_tx,
+            total_combined_bytes: total_rx.saturating_add(total_tx),
+            peak_hour,
+            peak_hour_bytes,
+            hourly_distribution: hourly.to_vec(),
+        }
     }
 
     /// Retrieve today's daily telemetry summary

@@ -5,6 +5,26 @@ const GITHUB_RELEASE_API =
 const GITHUB_RELEASES_LIST_API =
   'https://api.github.com/repos/Nisarg0077/NatTrack-Rust/releases?per_page=1';
 
+const TRUSTED_RELEASE_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+]);
+
+export function isTrustedGitHubAssetUrl(rawUrl: string | null | undefined): boolean {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username || parsed.password) return false;
+  return TRUSTED_RELEASE_HOSTS.has(parsed.hostname.toLowerCase());
+}
+
 export function compareSemver(a: string, b: string): number {
   const parse = (v: string) =>
     v
@@ -82,15 +102,22 @@ export async function checkGitHubReleaseUpdate(
       assets.find((a) => a.name.toLowerCase().endsWith('.exe'));
   }
 
+  const safeReleaseUrl = isTrustedGitHubAssetUrl(release.html_url)
+    ? release.html_url
+    : 'https://github.com/Nisarg0077/NatTrack-Rust/releases';
+  const safeDownloadUrl = isTrustedGitHubAssetUrl(matched?.browser_download_url)
+    ? matched!.browser_download_url
+    : null;
+
   return {
     available,
     current_version: currentVersion,
     latest_version: latestVersion,
     release_name: release.name || tag,
     release_notes: release.body || '',
-    release_url: release.html_url || 'https://github.com/Nisarg0077/NatTrack-Rust/releases',
-    download_url: matched?.browser_download_url ?? null,
-    asset_name: matched?.name ?? null,
-    asset_size_bytes: matched?.size ?? null,
+    release_url: safeReleaseUrl,
+    download_url: safeDownloadUrl,
+    asset_name: safeDownloadUrl ? matched?.name ?? null : null,
+    asset_size_bytes: safeDownloadUrl ? matched?.size ?? null : null,
   };
 }

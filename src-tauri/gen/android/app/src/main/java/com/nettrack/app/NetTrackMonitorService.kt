@@ -159,21 +159,29 @@ class NetTrackMonitorService : Service() {
     if (scheduler != null) return
     lastRxBytes = TrafficStats.getTotalRxBytes().let { if (it >= 0) it else 0L }
     lastTxBytes = TrafficStats.getTotalTxBytes().let { if (it >= 0) it else 0L }
-    lastTickMs = System.currentTimeMillis()
+    lastTickMs = SystemClock.elapsedRealtime()
 
     val exec = Executors.newSingleThreadScheduledExecutor()
     exec.scheduleAtFixedRate({
       try {
         if (!isRunning) return@scheduleAtFixedRate
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val rxNow = TrafficStats.getTotalRxBytes().let { if (it >= 0) it else lastRxBytes }
         val txNow = TrafficStats.getTotalTxBytes().let { if (it >= 0) it else lastTxBytes }
         val dtSec = ((now - lastTickMs).coerceAtLeast(500L)) / 1000.0
 
-        val rxDelta = (rxNow - lastRxBytes).coerceAtLeast(0L)
-        val txDelta = (txNow - lastTxBytes).coerceAtLeast(0L)
-        val rxBps = (rxDelta * 8.0) / dtSec
-        val txBps = (txDelta * 8.0) / dtSec
+        val rxBps: Double
+        val txBps: Double
+        // Reset baseline on wake-from-sleep gaps (>10s) or counter resets to avoid speed spikes
+        if (dtSec > 10.0 || rxNow < lastRxBytes || txNow < lastTxBytes) {
+          rxBps = 0.0
+          txBps = 0.0
+        } else {
+          val rxDelta = (rxNow - lastRxBytes).coerceAtLeast(0L)
+          val txDelta = (txNow - lastTxBytes).coerceAtLeast(0L)
+          rxBps = (rxDelta * 8.0) / dtSec
+          txBps = (txDelta * 8.0) / dtSec
+        }
 
         lastRxBytes = rxNow
         lastTxBytes = txNow

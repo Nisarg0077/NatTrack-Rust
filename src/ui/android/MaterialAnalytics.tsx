@@ -2,13 +2,21 @@ import React, { useState } from 'react';
 import { Wifi, ArrowDownCircle, ArrowUpCircle, Activity, Flame, Layers, Clock } from 'lucide-react';
 import { M3Card, M3LinearProgress } from './MaterialComponents';
 import { TrafficDonutChart } from '../../components/common/TrafficDonutChart';
+import { AppIcon } from '../../components/common/AppIcon';
 import { formatBytes, formatHour, formatPercentage } from '../../utils/formatters';
-import type { AppUsage, DashboardPayload, DateRangeFilter } from '../../types/telemetry';
+import type {
+  AppUsage,
+  DailyTelemetry,
+  DashboardPayload,
+  DateRangeFilter,
+} from '../../types/telemetry';
 
 export interface MaterialAnalyticsProps {
   data: DashboardPayload | null;
+  filteredSummary?: DailyTelemetry | null;
   apps?: AppUsage[];
   filter?: DateRangeFilter;
+  onSelectApp?: (app: AppUsage) => void;
 }
 
 const FILTER_LABELS: Record<DateRangeFilter, string> = {
@@ -18,38 +26,50 @@ const FILTER_LABELS: Record<DateRangeFilter, string> = {
   '30d': 'Last 30 Days',
 };
 
+const DAY_SEGMENTS = [
+  { label: 'Night', range: '00–06', start: 0, end: 6 },
+  { label: 'Morning', range: '06–12', start: 6, end: 12 },
+  { label: 'Afternoon', range: '12–18', start: 12, end: 18 },
+  { label: 'Evening', range: '18–24', start: 18, end: 24 },
+];
+
 export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
   data,
+  filteredSummary,
   apps,
   filter = 'today',
+  onSelectApp,
 }) => {
   const [selectedHour, setSelectedHour] = useState<number | null>(null);
 
-  const hourly = data?.daily_summary.hourly_distribution || new Array(24).fill(0);
-  const maxHourBytes = Math.max(...hourly, 1);
-  const peakHour = data?.daily_summary.peak_hour ?? 0;
-
   const isToday = filter === 'today';
+  const activeSummary = !isToday && filteredSummary ? filteredSummary : data?.daily_summary;
+  const hourly = activeSummary?.hourly_distribution || new Array(24).fill(0);
+  const maxHourBytes = Math.max(...hourly, 1);
+  const peakHour = activeSummary?.peak_hour ?? 0;
+
   const filteredApps = apps ?? data?.top_apps ?? [];
-  const totalRx = isToday
-    ? data?.daily_summary.total_rx_bytes || 0
-    : filteredApps.reduce((acc, a) => acc + a.rx_bytes, 0);
-  const totalTx = isToday
-    ? data?.daily_summary.total_tx_bytes || 0
-    : filteredApps.reduce((acc, a) => acc + a.tx_bytes, 0);
-  const total = totalRx + totalTx;
+  const totalRx = activeSummary?.total_rx_bytes ?? 0;
+  const totalTx = activeSummary?.total_tx_bytes ?? 0;
+  const total = activeSummary?.total_combined_bytes ?? totalRx + totalTx;
 
   const rxNum = total > 0 ? (totalRx / total) * 100 : 0;
   const txNum = total > 0 ? (totalTx / total) * 100 : 0;
 
   const activeHoursCount = hourly.filter((b) => b > 0).length;
-  const hourlyAvg = activeHoursCount > 0 ? (data?.daily_summary.total_combined_bytes || 0) / activeHoursCount : 0;
+  const hourlyAvg = activeHoursCount > 0 ? total / activeHoursCount : 0;
   const topApps = filteredApps.slice(0, 5);
-  const appsTotal = topApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
+  const appsTotal = filteredApps.reduce((acc, app) => acc + app.total_bytes, 0) || total || 1;
   const periodLabel = FILTER_LABELS[filter] || 'Today';
 
   const activeHour = selectedHour !== null ? selectedHour : peakHour;
   const activeBytes = hourly[activeHour] || 0;
+
+  const segmentTotals = DAY_SEGMENTS.map((seg) => ({
+    ...seg,
+    bytes: hourly.slice(seg.start, seg.end).reduce((sum, b) => sum + b, 0),
+  }));
+  const maxSegmentBytes = Math.max(...segmentTotals.map((s) => s.bytes), 1);
 
   return (
     <div className="space-y-4">
@@ -59,6 +79,7 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
           {
             label: 'Total Volume',
             value: formatBytes(total),
+            sub: periodLabel,
             icon: <Activity size={14} style={{ color: 'var(--m3-primary)' }} />,
           },
           {
@@ -102,7 +123,7 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
           <div>
             <h3 className="text-sm font-bold">24-Hour Distribution</h3>
             <p className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
-              Tap any bar for volume &amp; daily share
+              Tap any bar • {periodLabel}
             </p>
           </div>
           <div
@@ -131,10 +152,10 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
                   className="w-full rounded-full transition-all duration-200"
                   style={{
                     height: `${heightPct}%`,
-                    backgroundColor: isSelected
+                    background: isSelected
                       ? 'var(--m3-primary)'
                       : bytes > 0
-                        ? 'var(--m3-surface-container-highest)'
+                        ? 'linear-gradient(180deg, color-mix(in srgb, var(--m3-primary) 72%, transparent) 0%, color-mix(in srgb, var(--m3-primary) 30%, transparent) 100%)'
                         : 'var(--m3-surface-container)',
                   }}
                 />
@@ -158,9 +179,44 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
             className="text-[11px] text-right font-mono"
             style={{ color: 'var(--m3-on-surface-variant)' }}
           >
-            Share of daily total: <strong>{formatPercentage(activeBytes, total)}</strong>
+            Share of total: <strong>{formatPercentage(activeBytes, total)}</strong>
           </div>
         )}
+
+        {/* Time-of-Day Breakdown */}
+        <div
+          className="grid grid-cols-2 gap-2 pt-3 border-t"
+          style={{ borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 35%, transparent)' }}
+        >
+          {segmentTotals.map((seg) => {
+            const pct = total > 0 ? (seg.bytes / total) * 100 : 0;
+            const isTop = seg.bytes > 0 && seg.bytes === maxSegmentBytes;
+            return (
+              <div
+                key={seg.label}
+                className="p-2.5 rounded-[14px] space-y-1.5"
+                style={{ backgroundColor: 'var(--m3-surface-container)' }}
+              >
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className={isTop ? 'font-bold' : 'font-medium opacity-80'}>
+                    {seg.label}
+                  </span>
+                  <span
+                    className="text-[9.5px] font-mono"
+                    style={{ color: 'var(--m3-on-surface-variant)' }}
+                  >
+                    {seg.range}
+                  </span>
+                </div>
+                <div className="text-[11.5px] font-bold font-mono tabular-nums">
+                  {formatBytes(seg.bytes)}{' '}
+                  <span className="text-[10px] font-normal opacity-70">({pct.toFixed(0)}%)</span>
+                </div>
+                <M3LinearProgress value={pct} tone={isTop ? 'primary' : 'success'} />
+              </div>
+            );
+          })}
+        </div>
       </M3Card>
 
       {/* 2. Direction Split Donut Ring */}
@@ -225,13 +281,28 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
             No per-app traffic recorded yet
           </div>
         ) : (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {topApps.map((app) => {
               const pct = Math.min(100, (app.total_bytes / appsTotal) * 100);
               return (
-                <div key={app.package_name} className="space-y-1">
-                  <div className="flex justify-between gap-2 text-xs">
-                    <span className="font-semibold truncate">{app.app_name}</span>
+                <button
+                  key={app.package_name}
+                  type="button"
+                  onClick={() => onSelectApp?.(app)}
+                  className="w-full text-left p-2.5 rounded-[16px] m3-pressable space-y-1.5 cursor-pointer"
+                  style={{ backgroundColor: 'var(--m3-surface-container)' }}
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <AppIcon
+                        packageName={app.package_name}
+                        appName={app.app_name}
+                        initialIcon={app.icon_base64}
+                        className="w-7 h-7 rounded-[9px] bg-[var(--m3-surface-container-high)] text-[11px] shrink-0"
+                        fallbackColor="var(--m3-primary)"
+                      />
+                      <span className="font-semibold truncate">{app.app_name}</span>
+                    </div>
                     <span
                       className="font-mono text-[11px] shrink-0 tabular-nums"
                       style={{ color: 'var(--m3-on-surface-variant)' }}
@@ -240,7 +311,7 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
                     </span>
                   </div>
                   <M3LinearProgress value={pct} tone="primary" />
-                </div>
+                </button>
               );
             })}
           </div>
@@ -273,7 +344,20 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
                 </div>
               </div>
             </div>
-            <span className="font-mono font-bold shrink-0">{formatBytes(iface.total_bytes)}</span>
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              <span className="font-mono font-bold">{formatBytes(iface.total_bytes)}</span>
+              <span
+                className="px-2 py-0.5 rounded-full text-[9px] font-bold"
+                style={{
+                  backgroundColor: iface.is_up
+                    ? 'color-mix(in srgb, var(--m3-success) 18%, transparent)'
+                    : 'var(--m3-surface-container-highest)',
+                  color: iface.is_up ? 'var(--m3-success)' : 'var(--m3-on-surface-variant)',
+                }}
+              >
+                {iface.is_up ? 'Online' : 'Offline'}
+              </span>
+            </div>
           </div>
         ))}
       </M3Card>

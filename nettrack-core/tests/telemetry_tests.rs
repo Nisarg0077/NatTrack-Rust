@@ -300,3 +300,46 @@ fn test_diagnostics_ring_buffer_and_metadata() {
     assert!(payload.metadata.measured_at_millis > 0);
     let _ = std::fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn test_etw_kernel_network_event_parser() {
+    use nettrack_core::monitor::windows_etw::{parse_kernel_network_event, NetworkDirection};
+
+    let make_payload = |pid: u32, size: u32| -> [u8; 8] {
+        let mut buf = [0u8; 8];
+        buf[0..4].copy_from_slice(&pid.to_le_bytes());
+        buf[4..8].copy_from_slice(&size.to_le_bytes());
+        buf
+    };
+
+    // TCPv4 Send (opcode 10)
+    let tx4 = parse_kernel_network_event(10, &make_payload(1234, 4096)).unwrap();
+    assert_eq!(tx4.pid, 1234);
+    assert_eq!(tx4.direction, NetworkDirection::Tx);
+    assert_eq!(tx4.size_bytes, 4096);
+
+    // TCPv4 Recv (opcode 11)
+    let rx4 = parse_kernel_network_event(11, &make_payload(5678, 8192)).unwrap();
+    assert_eq!(rx4.pid, 5678);
+    assert_eq!(rx4.direction, NetworkDirection::Rx);
+    assert_eq!(rx4.size_bytes, 8192);
+
+    // TCPv6 Send (opcode 26), UDPv4 Recv (opcode 43), UDPv6 Send (opcode 58)
+    assert_eq!(
+        parse_kernel_network_event(26, &make_payload(42, 512)).unwrap().direction,
+        NetworkDirection::Tx
+    );
+    assert_eq!(
+        parse_kernel_network_event(43, &make_payload(42, 256)).unwrap().direction,
+        NetworkDirection::Rx
+    );
+    assert_eq!(
+        parse_kernel_network_event(58, &make_payload(42, 128)).unwrap().direction,
+        NetworkDirection::Tx
+    );
+
+    // Ignored / invalid cases
+    assert!(parse_kernel_network_event(99, &make_payload(42, 128)).is_none());
+    assert!(parse_kernel_network_event(10, &[0u8; 4]).is_none());
+    assert!(parse_kernel_network_event(10, &make_payload(42, 0)).is_none());
+}

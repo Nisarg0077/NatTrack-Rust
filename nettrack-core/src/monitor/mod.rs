@@ -2,6 +2,7 @@ pub mod android;
 pub mod mock;
 #[cfg(windows)]
 pub mod windows;
+pub mod windows_etw;
 
 use crate::models::{AppUsage, NetworkInterfaceStats};
 
@@ -14,6 +15,11 @@ pub trait NetworkMonitor: Send + Sync {
 
     /// Retrieve total system-wide cumulative (RX, TX) bytes
     fn get_system_totals(&self) -> Result<(u64, u64), String>;
+
+    /// True when exact kernel per-PID byte counters (e.g. elevated Windows ETW) are active.
+    fn is_exact_per_app(&self) -> bool {
+        false
+    }
 }
 
 /// Factory function to create the best platform-native network monitor

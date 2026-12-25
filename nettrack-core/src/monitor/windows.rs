@@ -21,16 +21,20 @@ use windows_sys::Win32::System::Threading::{
 };
 
 use crate::models::{AppUsage, InterfaceType, NetworkInterfaceStats};
+use super::windows_etw::WindowsEtwCollector;
 use super::NetworkMonitor;
 
 pub struct WindowsNetworkMonitor {
     pid_cache: RwLock<HashMap<u32, (String, Instant)>>,
+    etw: Option<WindowsEtwCollector>,
 }
 
 impl WindowsNetworkMonitor {
     pub fn new() -> Self {
+        let etw = WindowsEtwCollector::try_start();
         Self {
             pid_cache: RwLock::new(HashMap::new()),
+            etw,
         }
     }
 
@@ -301,9 +305,13 @@ impl NetworkMonitor for WindowsNetworkMonitor {
         Ok(list)
     }
 
+    fn is_exact_per_app(&self) -> bool {
+        self.etw.as_ref().is_some_and(|e| e.is_active())
+    }
+
     fn get_process_network_usage(&self) -> Result<Vec<AppUsage>, String> {
         let active_conns = self.collect_active_connections();
-        let mut apps = Vec::new();
+        let mut by_name: HashMap<String, AppUsage> = HashMap::new();
 
         for (proc_name, count) in active_conns {
             let friendly_name = proc_name
@@ -312,19 +320,58 @@ impl NetworkMonitor for WindowsNetworkMonitor {
                 .unwrap_or(&proc_name)
                 .to_string();
 
-            apps.push(AppUsage {
-                package_name: proc_name.clone(),
-                app_name: friendly_name,
-                rx_bytes: 0, // Will be attributed via the delta accumulator
-                tx_bytes: 0,
-                total_bytes: 0,
-                connection_count: count,
-                icon_base64: None,
-                foreground_time_ms: None,
-            });
+            by_name.insert(
+                proc_name.clone(),
+                AppUsage {
+                    package_name: proc_name,
+                    app_name: friendly_name,
+                    rx_bytes: 0,
+                    tx_bytes: 0,
+                    total_bytes: 0,
+                    connection_count: count,
+                    icon_base64: None,
+                    foreground_time_ms: None,
+                },
+            );
         }
 
-        apps.sort_by(|a, b| b.connection_count.cmp(&a.connection_count));
+        // When elevated ETW is active, overlay exact per-PID byte counters
+        if let Some(etw) = &self.etw {
+            if etw.is_active() {
+                for (pid, (rx, tx)) in etw.snapshot_per_pid() {
+                    if rx == 0 && tx == 0 {
+                        continue;
+                    }
+                    let proc_name = self.resolve_process_name(pid);
+                    let friendly_name = proc_name
+                        .strip_suffix(".exe")
+                        .or_else(|| proc_name.strip_suffix(".EXE"))
+                        .unwrap_or(&proc_name)
+                        .to_string();
+
+                    let entry = by_name.entry(proc_name.clone()).or_insert_with(|| AppUsage {
+                        package_name: proc_name,
+                        app_name: friendly_name,
+                        rx_bytes: 0,
+                        tx_bytes: 0,
+                        total_bytes: 0,
+                        connection_count: 0,
+                        icon_base64: None,
+                        foreground_time_ms: None,
+                    });
+                    entry.rx_bytes = entry.rx_bytes.saturating_add(rx);
+                    entry.tx_bytes = entry.tx_bytes.saturating_add(tx);
+                    entry.total_bytes = entry.rx_bytes.saturating_add(entry.tx_bytes);
+                }
+            }
+        }
+
+        let mut apps: Vec<AppUsage> = by_name.into_values().collect();
+        if self.is_exact_per_app() {
+            apps.sort_by(|a, b| b.total_bytes.cmp(&a.total_bytes));
+        } else {
+            apps.sort_by(|a, b| b.connection_count.cmp(&a.connection_count));
+        }
         Ok(apps)
     }
 

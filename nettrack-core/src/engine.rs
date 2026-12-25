@@ -5,10 +5,11 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use crate::analytics::RateEstimator;
+use crate::diagnostics::{log_event, LogCategory, LogLevel};
 use crate::exporter::Exporter;
 use crate::models::{
     AppUsage, DashboardPayload, DatabaseBackupRecord, DateRangeFilter, ExportFormat, ExportRecord,
-    QuotaAlertStatus, RealtimeSpeed, TelemetrySettings,
+    QuotaAlertStatus, RealtimeSpeed, TelemetryMetadata, TelemetrySettings,
 };
 use crate::monitor::{create_platform_monitor, NetworkMonitor};
 use crate::storage::TelemetryStorage;
@@ -73,21 +74,39 @@ impl TelemetryEngine {
     }
 
     fn record_error(&self, msg: String) {
-        eprintln!("[nettrack-core] {}", msg);
+        log_event(LogCategory::Sampling, LogLevel::Error, msg.clone());
         if let Ok(mut g) = self.last_error.write() {
             *g = Some(msg);
         }
     }
 
+    fn platform_source_info() -> (&'static str, bool) {
+        #[cfg(target_os = "windows")]
+        {
+            ("win32-iphelper", true)
+        }
+        #[cfg(target_os = "android")]
+        {
+            ("android-trafficstats", false)
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "android")))]
+        {
+            ("mock", true)
+        }
+    }
+
     /// Execute a single telemetry sampling cycle
     pub fn sample_once(&self) -> Result<DashboardPayload, String> {
+        let mut is_partial = false;
         let totals_res = self.monitor.get_system_totals();
         if let Err(ref err) = totals_res {
+            is_partial = true;
             self.record_error(format!("get_system_totals failed: {}", err));
         }
 
         let apps_res = self.monitor.get_process_network_usage();
         if let Err(ref err) = apps_res {
+            is_partial = true;
             self.record_error(format!("get_process_network_usage failed: {}", err));
         }
         let active_apps = apps_res.unwrap_or_default();
@@ -103,6 +122,7 @@ impl TelemetryEngine {
                 (ifaces, active)
             }
             Err(err) => {
+                is_partial = true;
                 self.record_error(format!("get_interface_stats failed: {}", err));
                 // Preserve last known good interface list instead of returning empty
                 let prev = self.dashboard_cache.read().ok();
@@ -122,7 +142,15 @@ impl TelemetryEngine {
                     estimator.update(rx_total, tx_total)
                 };
                 if let Err(err) = self.storage.record_sample(rx_total, tx_total, &active_apps) {
-                    self.record_error(format!("record_sample failed: {}", err));
+                    is_partial = true;
+                    log_event(
+                        LogCategory::Storage,
+                        LogLevel::Error,
+                        format!("record_sample failed: {}", err),
+                    );
+                    if let Ok(mut g) = self.last_error.write() {
+                        *g = Some(format!("record_sample failed: {}", err));
+                    }
                 }
                 speed
             }
@@ -136,6 +164,8 @@ impl TelemetryEngine {
         let top_apps: Vec<AppUsage> = all_apps.into_iter().take(15).collect();
 
         let monthly_total_bytes = self.storage.get_current_month_total_bytes();
+        let now_millis = chrono::Local::now().timestamp_millis();
+        let (source, is_estimated) = Self::platform_source_info();
         let payload = DashboardPayload {
             speed,
             daily_summary,
@@ -144,7 +174,13 @@ impl TelemetryEngine {
             active_interface,
             top_apps,
             total_app_count,
-            last_updated_millis: chrono::Local::now().timestamp_millis(),
+            last_updated_millis: now_millis,
+            metadata: TelemetryMetadata {
+                source: source.to_string(),
+                measured_at_millis: now_millis,
+                is_estimated,
+                is_partial,
+            },
         };
 
         // Update in-memory cache

@@ -95,6 +95,13 @@ export interface AppUpdateInfo {
   asset_size_bytes?: number | null;
 }
 
+export interface TelemetryMetadata {
+  source: string;
+  measured_at_millis: number;
+  is_estimated: boolean;
+  is_partial: boolean;
+}
+
 export interface DashboardPayload {
   speed: RealtimeSpeed;
   daily_summary: DailyTelemetry;
@@ -104,6 +111,7 @@ export interface DashboardPayload {
   top_apps: AppUsage[];
   total_app_count: number;
   last_updated_millis: number;
+  metadata?: TelemetryMetadata;
 }
 
 export interface SystemInfo {

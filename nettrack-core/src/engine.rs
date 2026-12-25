@@ -80,10 +80,14 @@ impl TelemetryEngine {
         }
     }
 
-    fn platform_source_info() -> (&'static str, bool) {
+    fn platform_source_info(&self) -> (&'static str, bool) {
         #[cfg(target_os = "windows")]
         {
-            ("win32-iphelper", true)
+            if self.monitor.is_exact_per_app() {
+                ("win32-etw", false)
+            } else {
+                ("win32-iphelper", true)
+            }
         }
         #[cfg(target_os = "android")]
         {
@@ -165,7 +169,7 @@ impl TelemetryEngine {
 
         let monthly_total_bytes = self.storage.get_current_month_total_bytes();
         let now_millis = chrono::Local::now().timestamp_millis();
-        let (source, is_estimated) = Self::platform_source_info();
+        let (source, is_estimated) = self.platform_source_info();
         let payload = DashboardPayload {
             speed,
             daily_summary,

@@ -48,6 +48,14 @@ impl TelemetryService {
         self.engine.get_app_usages(filter)
     }
 
+    /// Retrieve authoritative system-level summary for a date range
+    pub fn get_telemetry_summary(
+        &self,
+        filter: &DateRangeFilter,
+    ) -> nettrack_core::models::DailyTelemetry {
+        self.engine.get_telemetry_summary(filter)
+    }
+
     /// Retrieve 7-day usage trend for an application
     pub fn get_app_trend(&self, package: &str) -> Vec<u64> {
         self.engine.get_app_7day_trend(package)

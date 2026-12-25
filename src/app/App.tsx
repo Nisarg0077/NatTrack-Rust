@@ -67,6 +67,9 @@ export default function App() {
           {currentTab === 'overview' && (
             <MaterialDashboard
               data={telemetry.dashboard}
+              filteredSummary={telemetry.filteredSummary}
+              apps={telemetry.apps}
+              filter={telemetry.filter}
               onSelectApp={telemetry.setSelectedApp}
               onViewAllApps={() => setCurrentTab('apps')}
               monthlyLimitMb={telemetry.settings.monthly_data_limit_mb}
@@ -151,6 +154,8 @@ export default function App() {
         {currentTab === 'overview' && (
           <WinUIDashboard
             data={telemetry.dashboard}
+            filteredSummary={telemetry.filteredSummary}
+            apps={telemetry.apps}
             filter={telemetry.filter}
             onSelectApp={telemetry.setSelectedApp}
             onViewAllApps={() => setCurrentTab('apps')}

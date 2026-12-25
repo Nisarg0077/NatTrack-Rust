@@ -17,6 +17,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             // Telemetry Commands
             commands::get_dashboard,
+            commands::get_telemetry_summary,
             commands::get_realtime,
             commands::refresh_telemetry,
             commands::check_quota_alert,

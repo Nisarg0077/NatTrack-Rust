@@ -180,6 +180,11 @@ impl TelemetryEngine {
         self.storage.get_app_usages(filter)
     }
 
+    /// Query authoritative system-level summary (totals, hourly curve, peak hour) for a filter
+    pub fn get_telemetry_summary(&self, filter: &DateRangeFilter) -> crate::models::DailyTelemetry {
+        self.storage.get_telemetry_summary_for_filter(filter)
+    }
+
     /// Query 7-day trend history for an individual application
     pub fn get_app_7day_trend(&self, package_name: &str) -> Vec<u64> {
         self.storage.get_app_7day_trend(package_name)

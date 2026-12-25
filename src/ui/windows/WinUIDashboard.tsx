@@ -13,10 +13,17 @@ import { AnimatedCounter } from '../../components/common/AnimatedCounter';
 import { UsageAreaChart } from '../../components/common/UsageAreaChart';
 import { AppIcon } from '../../components/common/AppIcon';
 import { formatBitsPerSec, formatBytes } from '../../utils/formatters';
-import type { DashboardPayload, AppUsage, DateRangeFilter } from '../../types/telemetry';
+import type {
+  DashboardPayload,
+  DailyTelemetry,
+  AppUsage,
+  DateRangeFilter,
+} from '../../types/telemetry';
 
 export interface WinUIDashboardProps {
   data: DashboardPayload | null;
+  filteredSummary?: DailyTelemetry | null;
+  apps?: AppUsage[];
   filter: DateRangeFilter;
   onSelectApp: (app: AppUsage) => void;
   onViewAllApps: () => void;
@@ -24,8 +31,17 @@ export interface WinUIDashboardProps {
   alertThresholdPercent?: number | null;
 }
 
+const FILTER_LABELS: Record<DateRangeFilter, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+};
+
 export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
   data,
+  filteredSummary,
+  apps,
   filter,
   onSelectApp,
   onViewAllApps,
@@ -36,12 +52,15 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
   const rxSpeed = formatBitsPerSec(data?.speed.current_rx_bps ?? 0);
   const txSpeed = formatBitsPerSec(data?.speed.current_tx_bps ?? 0);
 
-  const totalBytes = data?.daily_summary.total_combined_bytes ?? 0;
-  const rxBytes = data?.daily_summary.total_rx_bytes ?? 0;
-  const txBytes = data?.daily_summary.total_tx_bytes ?? 0;
-  const peakHour = data?.daily_summary.peak_hour ?? 0;
-  const activeAppsCount = data?.top_apps.length ?? 0;
-  const topApps = data?.top_apps.slice(0, 5) ?? [];
+  const activeSummary = !isToday && filteredSummary ? filteredSummary : data?.daily_summary;
+  const activeAppsList = !isToday && apps ? apps : data?.top_apps ?? [];
+
+  const totalBytes = activeSummary?.total_combined_bytes ?? 0;
+  const rxBytes = activeSummary?.total_rx_bytes ?? 0;
+  const txBytes = activeSummary?.total_tx_bytes ?? 0;
+  const peakHour = activeSummary?.peak_hour ?? 0;
+  const activeAppsCount = activeAppsList.length;
+  const topApps = activeAppsList.slice(0, 5);
   const activeInterface = data?.active_interface || 'Ethernet / Wi-Fi';
 
   const monthlyUsedBytes = data?.monthly_total_bytes ?? totalBytes;
@@ -153,10 +172,10 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
         <WinUICard
           className="lg:col-span-7"
           title="Bandwidth Trends"
-          subtitle="Hourly network traffic distribution"
+          subtitle={`Hourly network traffic distribution • ${FILTER_LABELS[filter]}`}
         >
           <UsageAreaChart
-            dataPoints={data?.daily_summary.hourly_distribution ?? []}
+            dataPoints={activeSummary?.hourly_distribution ?? []}
             accentColor="var(--win-accent)"
             gradientId="winuiAreaGrad"
             height={210}

@@ -255,3 +255,30 @@ fn test_system_totals_independent_of_app_totals_and_counter_reset() {
 
     let _ = std::fs::remove_dir_all(temp_dir);
 }
+
+#[test]
+fn test_historical_date_filter_summary_does_not_leak_today() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_issue2_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    // Record data for Today only
+    storage.record_sample(1000, 1000, &[]).expect("Baseline");
+    storage
+        .record_sample(1000 + 5 * 1024 * 1024, 1000 + 2 * 1024 * 1024, &[])
+        .expect("Today delta");
+
+    let today_summary = storage.get_telemetry_summary_for_filter(&DateRangeFilter::Today);
+    assert_eq!(today_summary.total_rx_bytes, 5 * 1024 * 1024);
+    assert_eq!(today_summary.total_tx_bytes, 2 * 1024 * 1024);
+
+    // Yesterday has no recorded bucket — must return 0, not Today's data
+    let yesterday_summary = storage.get_telemetry_summary_for_filter(&DateRangeFilter::Yesterday);
+    assert_eq!(yesterday_summary.date, "Yesterday");
+    assert_eq!(yesterday_summary.total_rx_bytes, 0);
+    assert_eq!(yesterday_summary.total_tx_bytes, 0);
+    assert_eq!(yesterday_summary.total_combined_bytes, 0);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}

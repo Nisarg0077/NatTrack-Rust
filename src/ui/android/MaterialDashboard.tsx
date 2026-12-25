@@ -15,10 +15,19 @@ import { UsageAreaChart } from '../../components/common/UsageAreaChart';
 import { AppIcon } from '../../components/common/AppIcon';
 import { TauriClient } from '../../services/tauri';
 import { formatBytes } from '../../utils/formatters';
-import type { DashboardPayload, AppUsage, AndroidPermissionsStatus } from '../../types/telemetry';
+import type {
+  DashboardPayload,
+  DailyTelemetry,
+  AppUsage,
+  DateRangeFilter,
+  AndroidPermissionsStatus,
+} from '../../types/telemetry';
 
 export interface MaterialDashboardProps {
   data: DashboardPayload | null;
+  filteredSummary?: DailyTelemetry | null;
+  apps?: AppUsage[];
+  filter?: DateRangeFilter;
   onSelectApp: (app: AppUsage) => void;
   onViewAllApps: () => void;
   monthlyLimitMb?: number | null;
@@ -26,20 +35,34 @@ export interface MaterialDashboardProps {
   androidPermissions?: AndroidPermissionsStatus | null;
 }
 
+const FILTER_LABELS: Record<DateRangeFilter, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+};
+
 export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
   data,
+  filteredSummary,
+  apps,
+  filter = 'today',
   onSelectApp,
   onViewAllApps,
   monthlyLimitMb = 51200,
   alertThresholdPercent = 85,
   androidPermissions,
 }) => {
-  const totalBytes = data?.daily_summary.total_combined_bytes ?? 0;
-  const rxBytes = data?.daily_summary.total_rx_bytes ?? 0;
-  const txBytes = data?.daily_summary.total_tx_bytes ?? 0;
-  const peakHour = data?.daily_summary.peak_hour ?? 0;
-  const activeAppsCount = data?.top_apps.length ?? 0;
-  const topApps = data?.top_apps.slice(0, 5) ?? [];
+  const isToday = filter === 'today';
+  const activeSummary = !isToday && filteredSummary ? filteredSummary : data?.daily_summary;
+  const activeAppsList = !isToday && apps ? apps : data?.top_apps ?? [];
+
+  const totalBytes = activeSummary?.total_combined_bytes ?? 0;
+  const rxBytes = activeSummary?.total_rx_bytes ?? 0;
+  const txBytes = activeSummary?.total_tx_bytes ?? 0;
+  const peakHour = activeSummary?.peak_hour ?? 0;
+  const activeAppsCount = activeAppsList.length;
+  const topApps = activeAppsList.slice(0, 5);
 
   const monthlyUsedBytes = data?.monthly_total_bytes ?? totalBytes;
   const rawLimitMb = monthlyLimitMb ?? 51200;
@@ -89,7 +112,7 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
       <M3Card tone="primary" className="rounded-[28px] p-5 space-y-4">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
-            Total Network Usage
+            Total Network Usage • {FILTER_LABELS[filter]}
           </span>
           <span
             className="px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5"
@@ -196,12 +219,12 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
           <div>
             <h3 className="text-sm font-bold">Usage Trends</h3>
             <p className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
-              24-hour distribution curve
+              24-hour distribution curve • {FILTER_LABELS[filter]}
             </p>
           </div>
         </div>
         <UsageAreaChart
-          dataPoints={data?.daily_summary.hourly_distribution ?? []}
+          dataPoints={activeSummary?.hourly_distribution ?? []}
           accentColor="var(--m3-primary)"
           gradientId="m3AreaGrad"
           height={150}

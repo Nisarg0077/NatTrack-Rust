@@ -1,11 +1,27 @@
 use tauri::State;
-use nettrack_core::models::{DashboardPayload, QuotaAlertStatus, RealtimeSpeed};
+use nettrack_core::models::{
+    DailyTelemetry, DashboardPayload, DateRangeFilter, QuotaAlertStatus, RealtimeSpeed,
+};
 use crate::errors::AppResult;
 use crate::services::TelemetryService;
 
 #[tauri::command]
 pub fn get_dashboard(service: State<'_, TelemetryService>) -> DashboardPayload {
     service.get_dashboard()
+}
+
+#[tauri::command]
+pub fn get_telemetry_summary(
+    filter: String,
+    service: State<'_, TelemetryService>,
+) -> DailyTelemetry {
+    let f = match filter.as_str() {
+        "yesterday" => DateRangeFilter::Yesterday,
+        "7d" => DateRangeFilter::Last7Days,
+        "30d" => DateRangeFilter::Last30Days,
+        _ => DateRangeFilter::Today,
+    };
+    service.get_telemetry_summary(&f)
 }
 
 #[tauri::command]

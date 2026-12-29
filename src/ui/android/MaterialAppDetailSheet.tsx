@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, PieChart, Clock } from 'lucide-react';
 import { AppIcon } from '../../components/common/AppIcon';
 import { AppTrendChart } from '../../components/common/AppTrendChart';
@@ -23,46 +23,190 @@ function formatForegroundTime(ms: number): string {
 
 export const MaterialAppDetailSheet: React.FC<MaterialAppDetailSheetProps> = ({ app, onClose }) => {
   const [trend, setTrend] = useState<number[]>([]);
+  const [expanded, setExpanded] = useState(false);
+  const [entered, setEntered] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  const dragStartYRef = useRef(0);
+  const dragStartTimeRef = useRef(0);
+  const activePointerRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (app) {
+      setExpanded(false);
+      setDragY(0);
+      setIsDragging(false);
+      setClosing(false);
+      setEntered(false);
+      const raf = requestAnimationFrame(() => {
+        requestAnimationFrame(() => setEntered(true));
+      });
       TauriClient.getAppTrend(app.package_name).then(setTrend);
+      return () => {
+        cancelAnimationFrame(raf);
+        if (closeTimerRef.current !== null) {
+          window.clearTimeout(closeTimerRef.current);
+        }
+      };
     } else {
       setTrend([]);
+      setEntered(false);
     }
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
   }, [app]);
+
+  const triggerClose = useCallback(() => {
+    if (closing) return;
+    setClosing(true);
+    setIsDragging(false);
+    setDragY(0);
+    closeTimerRef.current = window.setTimeout(() => {
+      onClose();
+    }, 280);
+  }, [closing, onClose]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (closing) return;
+    activePointerRef.current = e.pointerId;
+    dragStartYRef.current = e.clientY;
+    dragStartTimeRef.current = performance.now();
+    setIsDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || activePointerRef.current !== e.pointerId) return;
+    const rawDelta = e.clientY - dragStartYRef.current;
+    // Slight rubber-band resistance when pulling above expanded top
+    const delta =
+      rawDelta < 0
+        ? expanded
+          ? rawDelta * 0.22
+          : Math.max(-180, rawDelta * 0.72)
+        : rawDelta;
+    setDragY(delta);
+  };
+
+  const handlePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || activePointerRef.current !== e.pointerId) return;
+    activePointerRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {}
+
+    const rawDelta = e.clientY - dragStartYRef.current;
+    const elapsed = Math.max(1, performance.now() - dragStartTimeRef.current);
+    const velocity = rawDelta / elapsed; // px per ms
+
+    setIsDragging(false);
+
+    // Quick downward swipe or long pull closes directly
+    if (rawDelta > 165 || (!expanded && (rawDelta > 90 || velocity > 0.55))) {
+      triggerClose();
+      return;
+    }
+
+    // Pull down while expanded collapses back to compact peek height
+    if (expanded && (rawDelta > 65 || velocity > 0.45)) {
+      setExpanded(false);
+      setDragY(0);
+      return;
+    }
+
+    // Pull up expands to tall full-height sheet
+    if (!expanded && (rawDelta < -55 || velocity < -0.45)) {
+      setExpanded(true);
+      setDragY(0);
+      return;
+    }
+
+    // Tap on the drag handle toggles expand/collapse
+    if (Math.abs(rawDelta) < 8 && elapsed < 250) {
+      setExpanded((v) => !v);
+    }
+
+    setDragY(0);
+  };
 
   if (!app) return null;
   const totalBytes = Math.max(app.total_bytes, app.rx_bytes + app.tx_bytes);
   const rxPct = totalBytes > 0 ? Math.round((app.rx_bytes / totalBytes) * 100) : 0;
   const txPct = totalBytes > 0 ? 100 - rxPct : 0;
+  const backdropFade =
+    !entered || closing
+      ? 0
+      : dragY > 0
+        ? Math.max(0.08, 0.44 * (1 - dragY / 360))
+        : 0.44;
+  const sheetTransform =
+    !entered || closing ? 'translateY(100%)' : `translateY(${dragY}px)`;
+  const sheetTransition = isDragging
+    ? 'none'
+    : closing
+      ? 'transform 280ms cubic-bezier(0.32, 0.72, 0, 1), max-height 320ms cubic-bezier(0.22, 1, 0.36, 1), min-height 320ms cubic-bezier(0.22, 1, 0.36, 1)'
+      : 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1), max-height 340ms cubic-bezier(0.22, 1, 0.36, 1), min-height 340ms cubic-bezier(0.22, 1, 0.36, 1)';
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center"
       style={{
-        backgroundColor: 'rgba(0, 0, 0, 0.44)',
-        backdropFilter: 'blur(3px)',
-        WebkitBackdropFilter: 'blur(3px)',
+        backgroundColor: `rgba(0, 0, 0, ${backdropFade})`,
+        backdropFilter: !entered || closing ? 'blur(0px)' : 'blur(4px)',
+        WebkitBackdropFilter: !entered || closing ? 'blur(0px)' : 'blur(4px)',
+        transition: isDragging
+          ? 'none'
+          : 'background-color 280ms ease-out, backdrop-filter 280ms ease-out, -webkit-backdrop-filter 280ms ease-out',
       }}
-      onClick={onClose}
+      onClick={triggerClose}
     >
       <div
-        className="w-full max-w-lg rounded-t-[28px] p-5 pb-8 space-y-4 animate-in slide-in-from-bottom-4 duration-200 border-t"
+        role="dialog"
+        aria-modal="true"
+        aria-label={app.app_name}
+        className="w-full max-w-lg rounded-t-[28px] px-5 pt-2 flex flex-col border-t"
         style={{
           backgroundColor: 'var(--m3-surface-container-low)',
           color: 'var(--m3-on-surface)',
           borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 40%, transparent)',
+          paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 24px)',
+          maxHeight: expanded ? '92vh' : '74vh',
+          minHeight: expanded ? '88vh' : '0px',
+          transform: sheetTransform,
+          transition: sheetTransition,
+          willChange: 'transform',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Drag Handle */}
-        <div className="flex justify-center">
+        {/* Interactive Drag Handle (slide up to expand, slide down to collapse/close) */}
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerEnd}
+          onPointerCancel={handlePointerEnd}
+          className="flex flex-col items-center justify-center py-3 -mx-5 px-5 shrink-0 touch-none cursor-grab active:cursor-grabbing select-none"
+          aria-label={expanded ? 'Slide down to collapse or close' : 'Slide up to expand or down to close'}
+        >
           <div
-            className="w-9 h-1 rounded-full opacity-40"
-            style={{ backgroundColor: 'var(--m3-on-surface-variant)' }}
+            className="h-1 rounded-full transition-all duration-200"
+            style={{
+              width: isDragging ? '48px' : '36px',
+              backgroundColor: 'var(--m3-on-surface-variant)',
+              opacity: isDragging ? 0.72 : 0.42,
+            }}
           />
         </div>
+
+        {/* Scrollable Sheet Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-4">
 
         {/* Header with App Icon */}
         <div className="flex items-center gap-3.5 min-w-0">
@@ -187,10 +331,12 @@ export const MaterialAppDetailSheet: React.FC<MaterialAppDetailSheetProps> = ({ 
           <AppTrendChart trend={trend} variant="android" />
         </div>
 
+        </div>
+
         <button
           type="button"
-          onClick={onClose}
-          className="w-full py-3 rounded-full text-sm font-semibold m3-pressable cursor-pointer"
+          onClick={triggerClose}
+          className="w-full py-3 mt-4 shrink-0 rounded-full text-sm font-semibold m3-pressable cursor-pointer"
           style={{
             backgroundColor: 'var(--m3-primary-container)',
             color: 'var(--m3-on-primary-container)',

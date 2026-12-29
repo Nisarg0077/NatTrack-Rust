@@ -146,6 +146,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                   Current limit: {formatQuotaLabel(currentLimitMb)}
                 </div>
               </div>
+            <div className="max-w-full overflow-x-auto no-scrollbar">
               <WinUISegmented
                 value={showCustomLimit ? 'custom' : currentLimitMb.toString()}
                 onChange={(val) => {
@@ -165,6 +166,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                 ]}
               />
             </div>
+            </div>
 
             {showCustomLimit && (
               <div className="flex items-center justify-end gap-2">
@@ -174,8 +176,11 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                   step="any"
                   value={customLimitGb}
                   onChange={(e) => setCustomLimitGb(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyCustomLimit();
+                  }}
                   placeholder="GB"
-                  className="w-28 px-2.5 py-1.5 rounded-lg text-[12px] bg-[var(--win-subtle)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
+                  className="w-28 px-2.5 py-1.5 rounded-lg text-[12px] font-mono tabular-nums bg-[var(--win-subtle)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] focus:border-[var(--win-accent)] outline-none"
                 />
                 <span className="text-[12px] text-[var(--win-text-secondary)]">GB</span>
                 <WinUIButton variant="accent" onClick={applyCustomLimit}>
@@ -199,6 +204,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                       : `Highlight quota bar & notify when usage exceeds ${currentThreshold}%`}
                 </div>
               </div>
+            <div className="max-w-full overflow-x-auto no-scrollbar">
               <WinUISegmented
                 value={showCustomThreshold ? 'custom' : currentThreshold.toString()}
                 onChange={(val) => {
@@ -218,6 +224,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                 ]}
               />
             </div>
+            </div>
 
             {showCustomThreshold && (
               <div className="flex items-center justify-end gap-2">
@@ -228,8 +235,11 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                   step={1}
                   value={customThresholdInput}
                   onChange={(e) => setCustomThresholdInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyCustomThreshold();
+                  }}
                   placeholder="1-100"
-                  className="w-24 px-2.5 py-1.5 rounded-lg text-[12px] bg-[var(--win-subtle)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
+                  className="w-24 px-2.5 py-1.5 rounded-lg text-[12px] font-mono tabular-nums bg-[var(--win-subtle)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] focus:border-[var(--win-accent)] outline-none"
                 />
                 <span className="text-[12px] text-[var(--win-text-secondary)]">%</span>
                 <WinUIButton variant="accent" onClick={applyCustomThreshold}>
@@ -265,14 +275,14 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
           </div>
 
           <div className="pt-3 border-t border-[var(--win-stroke)] flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Palette size={16} style={{ color: 'var(--win-accent)' }} />
-              <div>
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <Palette size={16} className="shrink-0" style={{ color: 'var(--win-accent)' }} />
+              <div className="min-w-0">
                 <div className="text-[13px] font-medium text-[var(--win-text-primary)] flex items-center gap-2">
                   <span>Monet / Windows Accent Blending</span>
                   {systemTheme?.accent_color && (
                     <span
-                      className="inline-block w-3 h-3 rounded-full border border-white/25"
+                      className="inline-block w-3 h-3 rounded-full border border-[var(--win-stroke-strong)] shrink-0"
                       style={{ backgroundColor: systemTheme.accent_color }}
                       title={`Detected OS Accent: ${systemTheme.accent_color}`}
                     />
@@ -285,6 +295,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
             </div>
             <WinUIToggleSwitch
               label=""
+              ariaLabel="Toggle Monet / Windows Accent Blending"
               checked={settings.monet_enabled ?? true}
               onChange={(checked) => onUpdateSettings({ ...settings, monet_enabled: checked })}
             />
@@ -299,7 +310,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
             <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
               {updateInfo?.available
                 ? `Update Available: v${updateInfo.latest_version}`
-                : `Installed: v${systemInfo?.app_version || '1.0.0'}`}
+                : `Installed: v${systemInfo?.app_version || '2.1.0'}`}
             </div>
             <div className="text-[12px] text-[var(--win-text-secondary)]">
               {updateInfo?.available
@@ -345,7 +356,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
           </div>
           <div className="py-2 flex justify-between">
             <span className="text-[var(--win-text-secondary)]">App Version</span>
-            <span className="font-medium">v{systemInfo?.app_version || '1.0.0'}</span>
+            <span className="font-medium">v{systemInfo?.app_version || '2.1.0'}</span>
           </div>
           <div className="py-2 flex justify-between">
             <span className="text-[var(--win-text-secondary)]">Database Schema</span>
@@ -383,7 +394,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
               Privacy Guarantee
             </span>
             <span className="font-semibold" style={{ color: 'var(--win-success)' }}>
-              100% Local (Zero Cloud)
+              Local Telemetry (Updates via GitHub)
             </span>
           </div>
         </div>

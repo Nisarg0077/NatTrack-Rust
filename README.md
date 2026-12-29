@@ -1,7 +1,7 @@
 # 🌐 NetTrack Rust — Cross-Platform Network Telemetry Suite
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.0.0-6E56CF?style=for-the-badge" alt="Version 2.0.0" />
+  <img src="https://img.shields.io/badge/Version-2.1.0-6E56CF?style=for-the-badge" alt="Version 2.1.0" />
   <img src="https://img.shields.io/badge/Rust-1.75+-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
   <img src="https://img.shields.io/badge/Tauri-2.x-blue?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
@@ -30,16 +30,16 @@ The codebase enforces a strict separation between system telemetry and presentat
 ### Windows — WinUI 3 & Fluent 2
 - **Native DWM Backdrop Vibrancy**: Integrates `window-vibrancy` (`apply_mica` on Windows 11 with automatic `apply_acrylic` fallback on Windows 10) for hardware-composited desktop translucency.
 - **Dynamic Theme & Accent Blending**: Automatically detects Windows Dark/Light mode and blends surfaces with your system accent color (`set_window_theme` + `get_system_theme`).
-- **Fluent 2 Component System**: Features a collapsible `NavigationView` with an active indicator pill, pill-shaped `WinUISegmented` and `WinUIButton` controls, `14px` rounded surface cards, `WinUIToggleSwitch`, `InfoBar` notifications, and `ContentDialog` detail views.
+- **Fluent 2 Component System**: Features a collapsible `NavigationView` with animated accent indicator pills, floating matte Acrylic top command bar pills (Windows 11 Start Menu–style blur), accent-tinted sliding `WinUISegmented` controls, `14px` rounded surface cards, `WinUIToggleSwitch`, `InfoBar` notifications, and `ContentDialog` detail views.
 - **System Tray & Startup Integration**: Closing the main window minimizes NetTrack to the Windows notification area (`Show NetTrack`, `Hide to Tray`, `Quit NetTrack`), with optional start-at-boot support.
 - **Optional Elevated ETW Per-PID Counters**: When launched as Administrator on Windows, NetTrack starts a real-time `Microsoft-Windows-Kernel-Network` ETW session (`win32-etw`) for exact per-process RX/TX byte counters. When running as a standard user, it falls back seamlessly to `GetExtendedTcpTable` socket-count estimation and clearly marks per-app figures as **Estimated** (`win32-iphelper`).
 
 ### Android — Material 3 Expressive
 - **Isolated Background Monitoring Service**: Runs `NetTrackMonitorService` in a dedicated `:monitor` process with a native `TrafficStats` + `NetworkStatsManager` loop, monotonic `SystemClock.elapsedRealtime()` timing with wake-from-sleep/reset spike protection, `onTaskRemoved` restart handling, and live telemetry updates in the notification panel.
 - **Monet Dynamic Colors & Adaptive System Bars**: Automatically adapts to wallpaper-derived Material 3 palettes (Android 12+) and switches light/dark system status and navigation bar appearance.
-- **Floating Pill Navigation Bar**: Detached capsule navigation dock (`rounded-full`) with a translucent backdrop, sliding `primaryContainer` indicator, and Material 3 Expressive spring easing (`cubic-bezier(0.2, 0.0, 0.0, 1.0)`).
+- **Floating Pill Navigation Bar & Top Bar**: Detached frosted capsule navigation dock (`rounded-full`) with a morphing spring `primaryContainer` indicator, directional tab transitions, and tap halos. The floating pill top bar features comfortable `44px` controls, a fixed-width live speed pill, and an icon-only collapsible date filter popover with frosted glass chips.
 - **App Icons & Foreground Screen Time**: Displays cached app icons via `PackageManager` and foreground usage duration via `UsageStatsManager`.
-- **Expressive Controls**: Scrollable `FilterChip` timeframe selector, Refresh `FloatingActionButton`, `M3ConnectedGroup` morphing segmented buttons, `M3Switch` with thumb iconography, and `ModalBottomSheet` application inspection.
+- **Expressive Controls**: Full-width sliding `M3ConnectedGroup` segmented buttons, compact context-aware Refresh `FloatingActionButton`, `M3Switch` with thumb iconography, and an interactive drag-to-expand/collapse/close `ModalBottomSheet` for app inspection.
 
 ---
 
@@ -57,7 +57,7 @@ The codebase enforces a strict separation between system telemetry and presentat
 - **Monthly Data Quota & Threshold Alerts**: Supports `No Limit`, preset allowances (`10 GB` – `200 GB`), or custom GB limits, plus configurable warning thresholds (`Off`, presets, or custom %) with OS notifications.
 - **Per-Application Bandwidth Breakdown**: Search by application or package identifier, filter by **All / User Apps / System**, sort by Total, Download, Upload, or Name, and inspect 7-day historical sparklines.
 - **Filter-Aware Analytics**: Both Windows and Android Analytics views adapt RX/TX totals, the shared `TrafficDonutChart`, and top-app share to the active timeframe (`Today`, `Yesterday`, `7 Days`, `30 Days`), alongside a 24-hour distribution histogram and active adapter diagnostics.
-- **Hardened Report Exporting**: Generates **Excel (`.xlsx`)** and **CSV (`.csv`)** reports (with CSV formula-injection guarding, XML escaping, and millisecond-unique filenames) using a shared `CustomDateRangePicker` (custom days/months/years). Export history supports filtering, opening file location, sharing, and deleting (including Android public MediaStore copies).
+- **Hardened Report Exporting**: Generates genuine ECMA-376 / ISO-29500 **Excel (`.xlsx`)** workbooks (zero-dependency pure-Rust OOXML ZIP + CRC32 builder with styled headers, borders, and numeric byte/share cells compatible with Excel 365, Google Sheets, Apple Numbers, LibreOffice, and mobile apps) and **CSV (`.csv`)** reports (with formula-injection guarding and millisecond-unique filenames) using a shared `CustomDateRangePicker` (custom days/months/years). Export history supports filtering, opening file location, sharing, and deleting (including Android public MediaStore copies).
 - **System Diagnostics & In-App Updater**: Settings surfaces the database schema version, temporary-storage fallback warning, and latest engine error (`Healthy` when clear), plus platform-aware update checks and installation from GitHub Releases.
 
 ---
@@ -132,12 +132,6 @@ npm run build                        # TypeScript type-check + Vite production b
 cargo test --package nettrack-core   # Core engine unit tests
 cargo check --package nettrack-app   # Desktop Rust target check
 ```
-
----
-
-## Roadmap
-
-- **v2.0**: Optional elevated ETW (`Microsoft-Windows-Kernel-Network`) backend on Windows for exact per-PID byte counters (replacing connection-count estimation when running as Administrator).
 
 ---
 

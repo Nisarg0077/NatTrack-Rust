@@ -99,8 +99,12 @@ export const AppTrendChart: React.FC<AppTrendChartProps> = ({ trend, variant }) 
                 type="button"
                 onMouseEnter={() => setSelectedIdx(idx)}
                 onMouseLeave={() => setSelectedIdx(null)}
+                onFocus={() => setSelectedIdx(idx)}
+                onBlur={() => setSelectedIdx(null)}
                 onClick={() => setSelectedIdx(isSelected ? null : idx)}
-                className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer focus:outline-none"
+                aria-label={`${label}: ${formatBytes(bytes)}`}
+                aria-pressed={isSelected}
+                className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end cursor-pointer rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-current"
                 title={`${label}: ${formatBytes(bytes)}`}
               >
                 <div

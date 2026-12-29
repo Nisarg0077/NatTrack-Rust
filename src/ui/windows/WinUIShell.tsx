@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LayoutGrid,
   Layers,
@@ -22,14 +22,16 @@ import {
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { clsx } from 'clsx';
 import { WinUIButton, WinUISegmented } from './WinUIComponents';
+import { TelemetryStatusBadge } from '../../components/common/TelemetryStatusBadge';
 import type { NavTab, NotificationMessage } from '../../hooks/useTelemetry';
-import type { DateRangeFilter } from '../../types/telemetry';
+import type { DateRangeFilter, TelemetryMetadata } from '../../types/telemetry';
 
 export interface WinUIShellProps {
   currentTab: NavTab;
   onSelectTab: (tab: NavTab) => void;
   title: string;
   activeInterface?: string | null;
+  metadata?: TelemetryMetadata | null;
   appVersion?: string;
   selectedRange: DateRangeFilter;
   onSelectRange: (range: DateRangeFilter) => void;
@@ -47,7 +49,8 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
   onSelectTab,
   title,
   activeInterface,
-  appVersion = '2.0.0',
+  metadata,
+  appVersion = '2.1.0',
   selectedRange,
   onSelectRange,
   onRefresh,
@@ -60,6 +63,21 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
 }) => {
   const [paneExpanded, setPaneExpanded] = useState(true);
   const [isMaximized, setIsMaximized] = useState(false);
+  const [mainTopPadding, setMainTopPadding] = useState(80);
+  const pillBarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = pillBarRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const updatePadding = () => {
+      const h = el.getBoundingClientRect().height;
+      setMainTopPadding(Math.max(80, Math.ceil(h + 26)));
+    };
+    updatePadding();
+    const observer = new ResizeObserver(updatePadding);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleMinimize = () => {
     try {
@@ -103,6 +121,7 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
         type="button"
         onClick={() => onSelectTab(item.id)}
         title={paneExpanded ? undefined : item.label}
+        aria-current={isActive ? 'page' : undefined}
         className={clsx(
           'relative w-full flex items-center gap-3 px-3 py-2 rounded-xl text-[13px] transition-all duration-120 cursor-pointer select-none outline-none',
           isActive
@@ -112,7 +131,7 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
       >
         {isActive && (
           <span
-            className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full"
+            className="winui-nav-indicator absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-4 rounded-full"
             style={{ backgroundColor: 'var(--win-accent)' }}
           />
         )}
@@ -179,12 +198,13 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
         )}
       >
         {/* Top Hamburger + Brand */}
-        <div className="flex items-center gap-2.5 px-2.5 h-13 py-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 px-2.5 h-14 py-2.5 shrink-0">
           <button
             type="button"
             onClick={() => setPaneExpanded((v) => !v)}
             className="w-9 h-8 rounded-xl flex items-center justify-center hover:bg-[var(--win-subtle)] text-[var(--win-text-primary)] cursor-pointer"
             aria-label="Toggle Navigation Pane"
+            aria-expanded={paneExpanded}
           >
             <Menu size={16} />
           </button>
@@ -216,104 +236,128 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
         {/* Bottom Footer: Hardware Info & Settings */}
         <div className="px-2 py-2 border-t border-[var(--win-stroke)] space-y-1.5">
           {paneExpanded && (
-            <div className="px-3 py-2 rounded-xl bg-[var(--win-subtle)] border border-[var(--win-stroke)] flex items-center gap-2 text-[11px]">
-              <Wifi size={13} className="shrink-0" style={{ color: 'var(--win-success)' }} />
-              <div className="min-w-0 flex-1">
-                <div className="text-[10px] text-[var(--win-text-tertiary)]">Active Adapter</div>
-                <div className="font-medium truncate text-[var(--win-text-primary)]">
-                  {activeInterface || 'Detecting...'}
+            <div className="px-3 py-2 rounded-xl bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-1.5 text-[11px]">
+              <div className="flex items-center gap-2">
+                <Wifi size={13} className="shrink-0" style={{ color: 'var(--win-success)' }} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] text-[var(--win-text-tertiary)]">Active Adapter</div>
+                  <div className="font-medium truncate text-[var(--win-text-primary)]">
+                    {activeInterface || 'Detecting...'}
+                  </div>
                 </div>
               </div>
+              {metadata && (
+                <div className="pt-1 border-t border-[var(--win-stroke)] flex justify-start">
+                  <TelemetryStatusBadge metadata={metadata} variant="windows" compact />
+                </div>
+              )}
             </div>
           )}
           {renderNavItem({ id: 'settings', label: 'Settings', icon: <Settings size={16} /> })}
         </div>
       </aside>
 
-      {/* 2. Main Content Frame (Windows Photos Style Rounded Acrylic Container) */}
-      <div className="flex-1 flex flex-col h-full overflow-hidden rounded-2xl border border-[var(--win-stroke)] winui-acrylic">
-        {/* WinUI 3 Frosted CommandBar Header */}
-        <header className="shrink-0 px-6 pt-4 pb-3 border-b border-[var(--win-stroke)]">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="text-[22px] font-semibold tracking-tight leading-7 text-[var(--win-text-primary)]">
+      {/* 2. Main Content Frame (no overflow-hidden wrapper around <header> so WebView2 composites backdrop-filter blur) */}
+      <div className="relative flex-1 flex flex-col h-full rounded-2xl border border-[var(--win-stroke)]">
+        {/* Dedicated acrylic background layer clipped to frame corners */}
+        <div
+          className="absolute inset-0 z-0 rounded-2xl winui-acrylic pointer-events-none"
+          aria-hidden="true"
+        />
+
+        {/* Scrollable Page Content (rendered before <header>, clipped cleanly to rounded corners) */}
+        <main
+          className="relative z-10 flex-1 overflow-y-auto rounded-2xl px-6 pb-6"
+          style={{ paddingTop: `${mainTopPadding}px` }}
+        >
+          <div key={currentTab} className="max-w-7xl mx-auto winui-tab-enter">
+            {children}
+          </div>
+        </main>
+
+        {/* Transparent Floating CommandBar — Individual Frosted Glass Pills (unclipped sibling above <main>) */}
+        <header className="absolute top-0 left-0 right-0 z-30 px-5 pt-4 pb-2 pointer-events-none flex flex-col gap-2">
+          <div
+            ref={pillBarRef}
+            className="max-w-7xl w-full mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-2"
+          >
+            {/* Floating Title Pill */}
+            <div className="pointer-events-auto winui-glass-pill px-4 py-1.5 rounded-full shrink-0">
+              <h1 className="text-[18px] font-semibold tracking-tight leading-6 text-[var(--win-text-primary)] whitespace-nowrap">
                 {title}
               </h1>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <WinUISegmented
-                options={dateOptions}
-                value={selectedRange}
-                onChange={onSelectRange}
-              />
-
-              <WinUIButton
-                variant="standard"
-                onClick={onRefresh}
-                disabled={isRefreshing}
-                icon={
-                  <RotateCw
-                    size={14}
-                    className={isRefreshing ? 'animate-spin' : undefined}
-                  />
-                }
-              >
-                Refresh
-              </WinUIButton>
-
-              <WinUIButton
-                variant="subtle"
-                onClick={onToggleTheme}
-                aria-label="Toggle Theme"
-                className="w-8 h-8 p-0"
-                icon={theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-              />
-            </div>
-          </div>
-        </header>
-
-        {/* WinUI 3 Rounded InfoBar Notification */}
-        {notification && (
-          <div className="shrink-0 px-6 pt-3 max-w-7xl w-full mx-auto">
-            <div
-              className="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-[13px] shadow-sm"
-              style={{
-                backgroundColor: 'var(--win-card-secondary)',
-                borderColor: 'var(--win-stroke-strong)',
-              }}
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                {notification.type === 'success' && (
-                  <CheckCircle2 size={16} style={{ color: 'var(--win-success)' }} />
-                )}
-                {notification.type === 'error' && (
-                  <AlertCircle size={16} style={{ color: 'var(--win-critical)' }} />
-                )}
-                {notification.type === 'info' && (
-                  <Info size={16} style={{ color: 'var(--win-accent)' }} />
-                )}
-                <span className="font-semibold">{notification.title}</span>
-                <span className="text-[var(--win-text-secondary)] truncate">
-                  {notification.message}
-                </span>
+            <div className="pointer-events-auto flex items-center gap-2 flex-wrap">
+              <div className="winui-glass-pill rounded-full p-0.5">
+                <WinUISegmented
+                  options={dateOptions}
+                  value={selectedRange}
+                  onChange={onSelectRange}
+                  className="bg-transparent border-0"
+                />
               </div>
-              <button
-                type="button"
-                onClick={onDismissNotification}
-                className="p-1 rounded-full hover:bg-[var(--win-subtle)] text-[var(--win-text-secondary)] cursor-pointer"
-                aria-label="Dismiss"
-              >
-                <X size={14} />
-              </button>
+
+              <div className="winui-glass-pill rounded-full">
+                <WinUIButton
+                  variant="subtle"
+                  onClick={onRefresh}
+                  disabled={isRefreshing}
+                  className="rounded-full px-3.5"
+                  icon={
+                    <RotateCw
+                      size={14}
+                      className={isRefreshing ? 'animate-spin' : undefined}
+                    />
+                  }
+                >
+                  Refresh
+                </WinUIButton>
+              </div>
+
+              <div className="winui-glass-pill rounded-full">
+                <WinUIButton
+                  variant="subtle"
+                  onClick={onToggleTheme}
+                  aria-label="Toggle Theme"
+                  className="w-8 h-8 p-0 rounded-full"
+                  icon={theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                />
+              </div>
             </div>
           </div>
-        )}
 
-        {/* Scrollable Page Content */}
-        <main className="flex-1 overflow-y-auto px-6 py-5">
-          <div className="max-w-7xl mx-auto">{children}</div>
-        </main>
+          {/* WinUI 3 Rounded InfoBar Notification */}
+          {notification && (
+            <div className="max-w-7xl w-full mx-auto pointer-events-auto" role="status" aria-live="polite">
+              <div className="winui-infobar-enter winui-glass-infobar flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-[13px]">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {notification.type === 'success' && (
+                    <CheckCircle2 size={16} className="shrink-0" style={{ color: 'var(--win-success)' }} />
+                  )}
+                  {notification.type === 'error' && (
+                    <AlertCircle size={16} className="shrink-0" style={{ color: 'var(--win-critical)' }} />
+                  )}
+                  {notification.type === 'info' && (
+                    <Info size={16} className="shrink-0" style={{ color: 'var(--win-accent)' }} />
+                  )}
+                  <span className="font-semibold shrink-0">{notification.title}</span>
+                  <span className="text-[var(--win-text-secondary)] truncate">
+                    {notification.message}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={onDismissNotification}
+                  className="p-1 rounded-full hover:bg-[var(--win-subtle)] text-[var(--win-text-secondary)] cursor-pointer shrink-0"
+                  aria-label="Dismiss"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+        </header>
       </div>
       </div>
     </div>

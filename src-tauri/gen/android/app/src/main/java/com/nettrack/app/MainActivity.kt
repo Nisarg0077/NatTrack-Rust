@@ -11,6 +11,8 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
 class MainActivity : TauriActivity() {
+  private var lastNightMask: Int = Configuration.UI_MODE_NIGHT_UNDEFINED
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
@@ -18,9 +20,9 @@ class MainActivity : TauriActivity() {
       WebView.setWebContentsDebuggingEnabled(true)
     }
 
-    val isNight = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-      Configuration.UI_MODE_NIGHT_YES
-    NetTrackBridge.setSystemBarsAppearance(this, isNight)
+    lastNightMask = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    NetTrackBridge.registerActivity(this)
+    NetTrackBridge.reapplySystemBars(this)
 
     // Request notification permission on Android 13+ so live telemetry notification & alerts work
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -44,9 +46,35 @@ class MainActivity : TauriActivity() {
 
   override fun onResume() {
     super.onResume()
+    NetTrackBridge.reapplySystemBars(this)
     val prefs = getSharedPreferences("nettrack_prefs", MODE_PRIVATE)
     if (prefs.getBoolean("bg_service_enabled", true) && !NetTrackBridge.isBackgroundServiceRunning(this)) {
       NetTrackMonitorService.start(this)
     }
+  }
+
+  override fun onWindowFocusChanged(hasFocus: Boolean) {
+    super.onWindowFocusChanged(hasFocus)
+    if (hasFocus) {
+      NetTrackBridge.reapplySystemBars(this)
+    }
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    val newNightMask = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
+    if (newNightMask == lastNightMask) {
+      NetTrackBridge.reapplySystemBars(this)
+    } else {
+      lastNightMask = newNightMask
+      if (!NetTrackBridge.hasAppTheme()) {
+        NetTrackBridge.reapplySystemBars(this)
+      }
+    }
+  }
+
+  override fun onDestroy() {
+    NetTrackBridge.unregisterActivity(this)
+    super.onDestroy()
   }
 }

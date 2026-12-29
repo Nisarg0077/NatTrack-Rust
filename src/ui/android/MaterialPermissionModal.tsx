@@ -20,16 +20,29 @@ export const MaterialPermissionModal: React.FC<MaterialPermissionModalProps> = (
   if (permissions.usageStats && permissions.notifications) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+    <div
+      className="m3-overlay-enter fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55"
+      style={{
+        backdropFilter: 'blur(4px)',
+        WebkitBackdropFilter: 'blur(4px)',
+      }}
+      onClick={onDismiss}
+    >
       <div
-        className="w-full max-w-sm rounded-[28px] p-5 space-y-4 shadow-2xl m3-tab-enter"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="m3-permission-modal-title"
+        className="m3-modal-enter w-full max-w-sm max-h-[88vh] overflow-y-auto rounded-[28px] p-5 space-y-4 shadow-2xl"
         style={{
           backgroundColor: 'var(--m3-surface-container-high)',
           color: 'var(--m3-on-surface)',
         }}
+        onClick={(e) => e.stopPropagation()}
       >
         <div>
-          <h2 className="text-lg font-bold">Permissions Needed</h2>
+          <h2 id="m3-permission-modal-title" className="text-lg font-bold">
+            Permissions Needed
+          </h2>
           <p className="text-xs mt-1" style={{ color: 'var(--m3-on-surface-variant)' }}>
             Grant these permissions so NetTrack can monitor all apps in the background and show live
             telemetry in your notification panel.
@@ -50,7 +63,7 @@ export const MaterialPermissionModal: React.FC<MaterialPermissionModalProps> = (
               </div>
             </div>
             {permissions.usageStats ? (
-              <CheckCircle2 size={18} style={{ color: 'var(--m3-success)' }} />
+              <CheckCircle2 size={18} style={{ color: 'var(--m3-success)' }} aria-label="Granted" />
             ) : (
               <button
                 type="button"
@@ -79,7 +92,7 @@ export const MaterialPermissionModal: React.FC<MaterialPermissionModalProps> = (
               </div>
             </div>
             {permissions.notifications ? (
-              <CheckCircle2 size={18} style={{ color: 'var(--m3-success)' }} />
+              <CheckCircle2 size={18} style={{ color: 'var(--m3-success)' }} aria-label="Granted" />
             ) : (
               <button
                 type="button"

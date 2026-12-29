@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -23,6 +24,7 @@ import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -30,12 +32,15 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.Calendar
 import java.util.concurrent.ConcurrentHashMap
 
 object NetTrackBridge {
 
   private val iconCache = ConcurrentHashMap<String, String>()
+  @Volatile private var currentActivityRef: WeakReference<Activity>? = null
+  @Volatile private var lastIsDark: Boolean? = null
 
   @JvmStatic
   fun getAppIconBase64(context: Context, packageName: String): String {
@@ -83,6 +88,8 @@ object NetTrackBridge {
         "text/csv"
       } else if (safeName.endsWith(".json", true)) {
         "application/json"
+      } else if (safeName.endsWith(".xlsx", true)) {
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       } else {
         "application/vnd.ms-excel"
       }
@@ -602,16 +609,76 @@ object NetTrackBridge {
   }
 
   @JvmStatic
+  fun registerActivity(activity: Activity) {
+    currentActivityRef = WeakReference(activity)
+  }
+
+  @JvmStatic
+  fun unregisterActivity(activity: Activity) {
+    if (currentActivityRef?.get() === activity) {
+      currentActivityRef = null
+    }
+  }
+
+  @JvmStatic
+  fun hasAppTheme(): Boolean = lastIsDark != null
+
+  @JvmStatic
   fun setSystemBarsAppearance(context: Context, isDark: Boolean) {
-    if (context is Activity) {
-      context.runOnUiThread {
+    lastIsDark = isDark
+    val activity = (context as? Activity) ?: currentActivityRef?.get() ?: return
+    applySystemBars(activity, isDark)
+  }
+
+  @JvmStatic
+  fun reapplySystemBars(activity: Activity) {
+    registerActivity(activity)
+    val isDark = lastIsDark ?: ((activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+      Configuration.UI_MODE_NIGHT_YES)
+    applySystemBars(activity, isDark)
+  }
+
+  private fun applySystemBars(activity: Activity, isDark: Boolean) {
+    if (activity.isFinishing || activity.isDestroyed) return
+    activity.runOnUiThread {
+      if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
+      val applyToWindow = {
         try {
-          val controller = WindowCompat.getInsetsController(context.window, context.window.decorView)
-          controller.isAppearanceLightStatusBars = !isDark
-          controller.isAppearanceLightNavigationBars = !isDark
+          if (!activity.isFinishing && !activity.isDestroyed) {
+            val window = activity.window
+            if (window != null) {
+              WindowCompat.setDecorFitsSystemWindows(window, false)
+              window.clearFlags(
+                WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS or
+                  WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION
+              )
+              window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                @Suppress("DEPRECATION")
+                window.statusBarColor = Color.TRANSPARENT
+                @Suppress("DEPRECATION")
+                window.navigationBarColor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  Color.TRANSPARENT
+                } else if (isDark) {
+                  Color.TRANSPARENT
+                } else {
+                  Color.argb(0x80, 0x1B, 0x1B, 0x1B)
+                }
+              }
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isStatusBarContrastEnforced = false
+                window.isNavigationBarContrastEnforced = false
+              }
+              val controller = WindowCompat.getInsetsController(window, window.decorView)
+              controller.isAppearanceLightStatusBars = !isDark
+              controller.isAppearanceLightNavigationBars = !isDark
+            }
+          }
         } catch (_: Exception) {
         }
       }
+      applyToWindow()
+      activity.window?.decorView?.post { applyToWindow() }
     }
   }
 

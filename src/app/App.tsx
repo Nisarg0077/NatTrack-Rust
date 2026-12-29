@@ -32,6 +32,37 @@ export default function App() {
     root.classList.add(uiTarget === 'android' ? 'ui-android' : 'ui-windows');
   }, [uiTarget]);
 
+  // Desktop keyboard shortcuts: Esc (close dialog), Ctrl+R (refresh), Ctrl+1..5 (tabs)
+  useEffect(() => {
+    if (uiTarget !== 'windows') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && telemetry.selectedApp) {
+        telemetry.setSelectedApp(null);
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 'r') {
+        e.preventDefault();
+        telemetry.handleRefresh();
+        return;
+      }
+      const tabMap: Record<string, NavTab> = {
+        '1': 'overview',
+        '2': 'apps',
+        '3': 'analytics',
+        '4': 'export',
+        '5': 'settings',
+      };
+      if (tabMap[key]) {
+        e.preventDefault();
+        setCurrentTab(tabMap[key]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [uiTarget, telemetry.selectedApp, telemetry.setSelectedApp, telemetry.handleRefresh]);
+
   const getTabTitle = () => {
     switch (currentTab) {
       case 'overview':
@@ -55,6 +86,7 @@ export default function App() {
           onSelectTab={setCurrentTab}
           title={getTabTitle()}
           currentDownloadBps={telemetry.dashboard?.speed.current_rx_bps}
+          metadata={telemetry.dashboard?.metadata}
           selectedRange={telemetry.filter}
           onSelectRange={telemetry.handleFilterChange}
           onRefresh={telemetry.handleRefresh}
@@ -70,6 +102,8 @@ export default function App() {
               filteredSummary={telemetry.filteredSummary}
               apps={telemetry.apps}
               filter={telemetry.filter}
+              rxHistory={telemetry.rxHistory}
+              txHistory={telemetry.txHistory}
               onSelectApp={telemetry.setSelectedApp}
               onViewAllApps={() => setCurrentTab('apps')}
               monthlyLimitMb={telemetry.settings.monthly_data_limit_mb}
@@ -143,6 +177,7 @@ export default function App() {
         onSelectTab={setCurrentTab}
         title={getTabTitle()}
         activeInterface={telemetry.dashboard?.active_interface}
+        metadata={telemetry.dashboard?.metadata}
         appVersion={telemetry.systemInfo?.app_version}
         selectedRange={telemetry.filter}
         onSelectRange={telemetry.handleFilterChange}
@@ -159,6 +194,8 @@ export default function App() {
             filteredSummary={telemetry.filteredSummary}
             apps={telemetry.apps}
             filter={telemetry.filter}
+            rxHistory={telemetry.rxHistory}
+            txHistory={telemetry.txHistory}
             onSelectApp={telemetry.setSelectedApp}
             onViewAllApps={() => setCurrentTab('apps')}
             monthlyLimitMb={telemetry.settings.monthly_data_limit_mb}
@@ -166,7 +203,11 @@ export default function App() {
           />
         )}
         {currentTab === 'apps' && (
-          <WinUIApps apps={telemetry.apps} onSelectApp={telemetry.setSelectedApp} />
+          <WinUIApps
+            apps={telemetry.apps}
+            metadata={telemetry.dashboard?.metadata}
+            onSelectApp={telemetry.setSelectedApp}
+          />
         )}
         {currentTab === 'analytics' && (
           <WinUIAnalytics

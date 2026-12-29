@@ -497,7 +497,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               <div className="text-xs font-bold">
                 {updateInfo?.available
                   ? `Update Available: v${updateInfo.latest_version}`
-                  : `NetTrack v${systemInfo?.app_version || '2.0.0'}`}
+                  : `NetTrack v${systemInfo?.app_version || '2.1.0'}`}
               </div>
               <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
                 {updateInfo?.available

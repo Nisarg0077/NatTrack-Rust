@@ -50,7 +50,7 @@ export const WinUIShell: React.FC<WinUIShellProps> = ({
   title,
   activeInterface,
   metadata,
-  appVersion = '2.0.0',
+  appVersion = '2.1.0',
   selectedRange,
   onSelectRange,
   onRefresh,

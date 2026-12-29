@@ -1,7 +1,7 @@
 # 🌐 NetTrack Rust — Cross-Platform Network Telemetry Suite
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.0.0-6E56CF?style=for-the-badge" alt="Version 2.0.0" />
+  <img src="https://img.shields.io/badge/Version-2.1.0-6E56CF?style=for-the-badge" alt="Version 2.1.0" />
   <img src="https://img.shields.io/badge/Rust-1.75+-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
   <img src="https://img.shields.io/badge/Tauri-2.x-blue?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />

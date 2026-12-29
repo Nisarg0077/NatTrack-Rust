@@ -39,6 +39,13 @@ export interface WinUIExportProps {
   filter: DateRangeFilter;
 }
 
+const FILTER_LABELS: Record<DateRangeFilter, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+};
+
 export const WinUIExport: React.FC<WinUIExportProps> = ({
   history,
   backups,
@@ -132,7 +139,7 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
               value={rangeMode}
               onChange={(val) => setRangeMode(val as 'preset' | 'custom')}
               options={[
-                { value: 'preset', label: `Current (${filter})` },
+                { value: 'preset', label: `Current (${FILTER_LABELS[filter]})` },
                 { value: 'custom', label: 'Custom Days / Months / Years' },
               ]}
             />
@@ -160,7 +167,7 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
             <span className="text-[12px] text-[var(--win-text-secondary)]">
               Timeframe:{' '}
               <strong className="text-[var(--win-text-primary)]">
-                {rangeMode === 'custom' ? `${customStart} to ${customEnd}` : filter}
+                {rangeMode === 'custom' ? `${customStart} to ${customEnd}` : FILTER_LABELS[filter]}
               </strong>
             </span>
             <WinUIButton
@@ -182,9 +189,9 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
       >
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-[12px] text-[var(--win-text-secondary)]">
-              <FolderOpen size={14} style={{ color: 'var(--win-accent)' }} />
-              <span className="font-mono truncate max-w-md">
+            <div className="flex items-center gap-2 text-[12px] text-[var(--win-text-secondary)] min-w-0 flex-1">
+              <FolderOpen size={14} className="shrink-0" style={{ color: 'var(--win-accent)' }} />
+              <span className="font-mono truncate">
                 {storagePaths?.backups_dir || 'Documents\\NetTrack\\Backups'}
               </span>
             </div>
@@ -266,7 +273,7 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
               placeholder="Filter reports by filename or timeframe..."
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[var(--win-layer)] border border-[var(--win-stroke)] text-[12px] text-[var(--win-text-primary)] placeholder:text-[var(--win-text-tertiary)] focus:outline-none"
+              className="w-full pl-8 pr-3 py-1.5 rounded-full bg-[var(--win-layer)] border border-[var(--win-stroke)] text-[12px] text-[var(--win-text-primary)] placeholder:text-[var(--win-text-tertiary)] focus:border-[var(--win-accent)] focus:outline-none"
             />
           </div>
         )}
@@ -280,8 +287,8 @@ export const WinUIExport: React.FC<WinUIExportProps> = ({
           <div className="divide-y divide-[var(--win-stroke)] -mx-4 px-4">
             {filteredHistory.map((record) => (
               <div key={record.id} className="py-2.5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 rounded-[5px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] flex items-center justify-center shrink-0">
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="w-8 h-8 rounded-[8px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] flex items-center justify-center shrink-0">
                     {record.format === 'xlsx' ? (
                       <FileSpreadsheet size={16} style={{ color: 'var(--win-accent)' }} />
                     ) : (

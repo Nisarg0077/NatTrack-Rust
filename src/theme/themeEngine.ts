@@ -105,7 +105,7 @@ function getRelativeLuminance({ r, g, b }: RGB): number {
 function contrastText(hex: string): string {
   const rgb = parseHex(hex);
   if (!rgb) return '#FFFFFF';
-  return getRelativeLuminance(rgb) > 0.42 ? '#0B0E14' : '#FFFFFF';
+  return getRelativeLuminance(rgb) > 0.179 ? '#0B0E14' : '#FFFFFF';
 }
 
 const MANAGED_VARS = [

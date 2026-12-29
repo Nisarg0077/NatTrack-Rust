@@ -114,7 +114,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
         title="24-Hour Bandwidth Distribution"
         subtitle={`Hover any bar to inspect hourly volume and share • ${periodLabel}`}
         action={
-          <div className="px-3 py-1 rounded-lg bg-[var(--win-layer)] border border-[var(--win-stroke)] text-[12px] font-mono tabular-nums">
+          <div className="px-3 py-1 rounded-[8px] bg-[var(--win-layer)] border border-[var(--win-stroke)] text-[12px] font-mono tabular-nums">
             <span className="text-[var(--win-text-secondary)]">
               {formatHour(activeHourIndex)}:{' '}
             </span>
@@ -127,9 +127,9 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
           </div>
         }
       >
-        <div className="relative h-52 pt-6">
+        <div className="relative h-56 pt-6">
           {/* Reference Grid Lines */}
-          <div className="absolute inset-x-0 top-6 bottom-5 flex flex-col justify-between pointer-events-none">
+          <div className="absolute inset-x-0 top-6 bottom-6 flex flex-col justify-between pointer-events-none">
             <div className="border-t border-dashed border-[var(--win-stroke)] flex justify-end">
               <span className="text-[9px] font-mono text-[var(--win-text-tertiary)] -mt-3">
                 {formatBytes(maxHourBytes)}
@@ -143,18 +143,23 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
             <div className="border-t border-[var(--win-stroke-strong)]" />
           </div>
 
-          <div className="relative h-full flex items-end justify-between gap-1.5 pb-5">
+          <div className="relative h-full flex items-end justify-between gap-1.5 pb-6">
             {hourly.map((bytes, hour) => {
               const heightPct = bytes > 0 ? Math.max(4, (bytes / maxHourBytes) * 100) : 2;
               const isPeak = hour === peakHour && bytes > 0;
               const isHovered = hour === hoveredHour;
 
               return (
-                <div
+                <button
                   key={hour}
+                  type="button"
+                  onClick={() => setHoveredHour(hour === hoveredHour ? null : hour)}
                   onMouseEnter={() => setHoveredHour(hour)}
                   onMouseLeave={() => setHoveredHour(null)}
-                  className="flex-1 flex flex-col items-center h-full justify-end cursor-pointer relative group"
+                  onFocus={() => setHoveredHour(hour)}
+                  onBlur={() => setHoveredHour(null)}
+                  aria-label={`${formatHour(hour)}: ${formatBytes(bytes)}${total > 0 ? ` (${formatPercentage(bytes, total)})` : ''}`}
+                  className="flex-1 flex flex-col items-center h-full justify-end cursor-pointer relative group rounded-[4px] outline-none"
                 >
                   <div
                     className="w-full rounded-t-[4px] transition-all duration-150"
@@ -175,21 +180,21 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
                       {hour}h
                     </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
         </div>
 
         {/* Time-of-Day Breakdown Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3 mt-2 border-t border-[var(--win-stroke)]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3.5 mt-3 border-t border-[var(--win-stroke)]">
           {segmentTotals.map((seg) => {
             const pct = total > 0 ? (seg.bytes / total) * 100 : 0;
             const isTop = seg.bytes > 0 && seg.bytes === maxSegmentBytes;
             return (
               <div
                 key={seg.label}
-                className="p-2.5 rounded-[10px] bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-1.5"
+                className="p-2.5 rounded-[12px] bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-1.5"
               >
                 <div className="flex items-center justify-between text-[11px]">
                   <span className={isTop ? 'font-semibold text-[var(--win-text-primary)]' : 'text-[var(--win-text-secondary)]'}>
@@ -270,7 +275,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
                     key={app.package_name}
                     type="button"
                     onClick={() => onSelectApp?.(app)}
-                    className="w-full text-left p-2 -mx-2 rounded-[8px] hover:bg-[var(--win-subtle)] transition-colors space-y-1.5 cursor-pointer"
+                    className="w-[calc(100%+1rem)] text-left p-2 -mx-2 rounded-[8px] hover:bg-[var(--win-subtle)] transition-colors space-y-1.5 cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2 text-[12px]">
                       <div className="flex items-center gap-2 min-w-0">
@@ -278,7 +283,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
                           packageName={app.package_name}
                           appName={app.app_name}
                           initialIcon={app.icon_base64}
-                          className="w-6 h-6 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[10px] shrink-0"
+                          className="w-6 h-6 rounded-[8px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[10px] shrink-0"
                           fallbackColor="var(--win-accent)"
                         />
                         <span className="font-medium truncate">{app.app_name}</span>
@@ -302,7 +307,7 @@ export const WinUIAnalytics: React.FC<WinUIAnalyticsProps> = ({
           {(data?.interfaces || []).slice(0, 4).map((iface) => (
             <div
               key={iface.name}
-              className="p-3 rounded-xl bg-[var(--win-layer)] border border-[var(--win-stroke)] flex items-center justify-between gap-3 text-[12px]"
+              className="p-3 rounded-[12px] bg-[var(--win-layer)] border border-[var(--win-stroke)] flex items-center justify-between gap-3 text-[12px]"
             >
               <div className="flex items-center gap-2.5 min-w-0">
                 <Wifi

@@ -37,6 +37,13 @@ export interface MaterialExportProps {
   filter: DateRangeFilter;
 }
 
+const FILTER_LABELS: Record<DateRangeFilter, string> = {
+  today: 'Today',
+  yesterday: 'Yesterday',
+  '7d': 'Last 7 Days',
+  '30d': 'Last 30 Days',
+};
+
 export const MaterialExport: React.FC<MaterialExportProps> = ({
   history,
   backups,
@@ -103,7 +110,7 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
           <h3 className="text-sm font-bold">Export Telemetry Report</h3>
           <p className="text-xs mt-0.5" style={{ color: 'var(--m3-on-surface-variant)' }}>
             Saved to <strong>Download/NetTrack/Reports</strong> &amp;{' '}
-            <strong>Documents/NetTrack/Reports</strong> ({filter})
+            <strong>Documents/NetTrack/Reports</strong> ({FILTER_LABELS[filter]})
           </p>
         </div>
 
@@ -120,7 +127,7 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
           value={rangeMode}
           onChange={(val) => setRangeMode(val as 'preset' | 'custom')}
           options={[
-            { value: 'preset', label: `Current (${filter})` },
+            { value: 'preset', label: `Current (${FILTER_LABELS[filter]})` },
             { value: 'custom', label: 'Custom Range' },
           ]}
         />
@@ -147,7 +154,7 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
           type="button"
           disabled={isExporting}
           onClick={handleGenerate}
-          className="w-full py-3 rounded-full font-semibold text-sm flex items-center justify-center gap-2 m3-pressable cursor-pointer"
+          className="w-full py-3 rounded-full font-semibold text-sm flex items-center justify-center gap-2 m3-pressable cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
           style={{
             backgroundColor: 'var(--m3-primary)',
             color: 'var(--m3-on-primary)',
@@ -181,7 +188,7 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
             type="button"
             disabled={isBackingUp}
             onClick={handleBackup}
-            className="py-2.5 px-3 rounded-full font-semibold text-xs flex items-center justify-center gap-1.5 m3-pressable cursor-pointer"
+            className="py-2.5 px-3 rounded-full font-semibold text-xs flex items-center justify-center gap-1.5 m3-pressable cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
             style={{
               backgroundColor: 'var(--m3-primary-container)',
               color: 'var(--m3-on-primary-container)',
@@ -214,7 +221,33 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
                 style={{ backgroundColor: 'var(--m3-surface-container)' }}
               >
                 <span className="font-mono truncate">{b.file_name}</span>
-                <span className="opacity-70 shrink-0 ml-2">{formatBytes(b.size_bytes)}</span>
+                <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                  <span className="opacity-70">{formatBytes(b.size_bytes)}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenFileLocation(b.file_path)}
+                    className="p-1.5 rounded-full m3-pressable cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--m3-surface-container-high)',
+                      color: 'var(--m3-on-surface)',
+                    }}
+                    aria-label="Open backup folder"
+                  >
+                    <FolderOpen size={12} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onShareReport(b.file_path, b.file_name)}
+                    className="p-1.5 rounded-full m3-pressable cursor-pointer"
+                    style={{
+                      backgroundColor: 'var(--m3-secondary-container)',
+                      color: 'var(--m3-on-secondary-container)',
+                    }}
+                    aria-label="Share backup"
+                  >
+                    <Share2 size={12} />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -242,13 +275,18 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
             className="flex items-center gap-2 px-3 py-2 rounded-full"
             style={{ backgroundColor: 'var(--m3-surface-container)' }}
           >
-            <Search size={14} className="opacity-60" />
+            <Search
+              size={14}
+              className="shrink-0 opacity-70"
+              style={{ color: 'var(--m3-on-surface-variant)' }}
+            />
             <input
               type="text"
               placeholder="Filter reports..."
               value={historySearch}
               onChange={(e) => setHistorySearch(e.target.value)}
-              className="flex-1 bg-transparent text-xs focus:outline-none"
+              className="flex-1 min-w-0 bg-transparent text-xs focus:outline-none placeholder:text-[var(--m3-on-surface-variant)] placeholder:opacity-70"
+              style={{ color: 'var(--m3-on-surface)' }}
             />
           </div>
         )}
@@ -294,7 +332,7 @@ export const MaterialExport: React.FC<MaterialExportProps> = ({
                 </div>
 
                 {/* Action Pills: Open Location, Share, Delete */}
-                <div className="flex items-center justify-end gap-1.5 pt-1">
+                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-1">
                   <button
                     type="button"
                     onClick={() => onOpenFileLocation(record.file_path)}

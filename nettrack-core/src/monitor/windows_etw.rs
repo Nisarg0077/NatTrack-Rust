@@ -6,11 +6,16 @@
 //! returns `None` immediately so `WindowsNetworkMonitor` seamlessly falls back to
 //! `GetExtendedTcpTable` connection-count estimation.
 
+#[cfg(windows)]
 use std::collections::HashMap;
+#[cfg(windows)]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(windows)]
 use std::sync::{Arc, Mutex};
+#[cfg(windows)]
 use std::thread::{self, JoinHandle};
 
+#[cfg(windows)]
 use crate::diagnostics::{log_event, LogCategory, LogLevel};
 
 /// Parsed direction + byte delta from a single Kernel-Network ETW event.
@@ -60,11 +65,13 @@ pub fn parse_kernel_network_event(opcode: u8, payload: &[u8]) -> Option<ParsedNe
 }
 
 /// Shared cumulative byte table updated by the ETW callback thread and read on poll ticks.
+#[cfg(windows)]
 #[derive(Default)]
 struct EtwByteTable {
     per_pid: HashMap<u32, (u64, u64)>, // pid -> (rx_bytes, tx_bytes)
 }
 
+#[cfg(windows)]
 impl EtwByteTable {
     fn record(&mut self, event: ParsedNetworkEvent) {
         let entry = self.per_pid.entry(event.pid).or_insert((0, 0));

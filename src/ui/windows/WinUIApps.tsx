@@ -2,18 +2,20 @@ import React, { useState, useMemo } from 'react';
 import { Search, Layers, Smartphone, Cpu, X } from 'lucide-react';
 import { WinUICard, WinUISegmented } from './WinUIComponents';
 import { AppIcon } from '../../components/common/AppIcon';
+import { TelemetryStatusBadge } from '../../components/common/TelemetryStatusBadge';
 import { formatBytes, formatPercentage } from '../../utils/formatters';
-import type { AppUsage } from '../../types/telemetry';
+import type { AppUsage, TelemetryMetadata } from '../../types/telemetry';
 
 export interface WinUIAppsProps {
   apps: AppUsage[];
+  metadata?: TelemetryMetadata | null;
   onSelectApp: (app: AppUsage) => void;
 }
 
 type AppCategory = 'all' | 'user' | 'system';
 type SortField = 'total' | 'rx' | 'tx' | 'name';
 
-export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, onSelectApp }) => {
+export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, metadata, onSelectApp }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [category, setCategory] = useState<AppCategory>('all');
   const [sortBy, setSortBy] = useState<SortField>('total');
@@ -69,7 +71,7 @@ export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, onSelectApp }) => {
             placeholder="Find an application or process..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-8 py-1.5 rounded-full bg-[var(--win-card)] border border-[var(--win-stroke)] text-[13px] text-[var(--win-text-primary)] placeholder:text-[var(--win-text-tertiary)] focus:outline-none focus:ring-2 focus:ring-[var(--win-accent)]/50"
+            className="w-full pl-9 pr-8 py-1.5 rounded-full bg-[var(--win-card)] border border-[var(--win-stroke)] text-[13px] text-[var(--win-text-primary)] placeholder:text-[var(--win-text-tertiary)] focus:border-[var(--win-accent)] focus:outline-none"
           />
           {searchQuery && (
             <button
@@ -108,20 +110,27 @@ export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, onSelectApp }) => {
       {/* WinUI 3 ListView Card */}
       <WinUICard
         title={`Applications (${filteredApps.length})`}
-        subtitle="Windows per-process totals are estimated from active socket counts • Click any process for 7-day history"
+        subtitle={
+          metadata?.source === 'win32-etw' && !metadata?.is_estimated
+            ? 'Exact per-process byte counters via elevated Windows ETW • Click any process for 7-day history'
+            : 'Windows per-process totals are estimated from active socket counts • Click any process for 7-day history'
+        }
         action={
-          <div className="flex items-center gap-2">
-            <span
-              className="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
-              style={{
-                borderColor: 'var(--win-stroke-strong)',
-                color: 'var(--win-warning)',
-                backgroundColor: 'var(--win-subtle)',
-              }}
-              title="Windows currently estimates per-app traffic from active TCP/UDP socket counts. System totals are measured directly from adapter counters."
-            >
-              Estimated
-            </span>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {metadata ? (
+              <TelemetryStatusBadge metadata={metadata} variant="windows" />
+            ) : (
+              <span
+                className="px-2 py-0.5 rounded-full text-[10px] font-semibold border"
+                style={{
+                  borderColor: 'var(--win-stroke-strong)',
+                  color: 'var(--win-warning)',
+                  backgroundColor: 'var(--win-subtle)',
+                }}
+              >
+                Estimated
+              </span>
+            )}
             <span className="text-[12px] font-mono font-semibold" style={{ color: 'var(--win-accent)' }}>
               Total: {formatBytes(totalAppBandwidth)}
             </span>
@@ -142,14 +151,14 @@ export const WinUIApps: React.FC<WinUIAppsProps> = ({ apps, onSelectApp }) => {
                   key={app.package_name}
                   type="button"
                   onClick={() => onSelectApp(app)}
-                  className="w-full text-left py-2.5 px-2 -mx-2 rounded-[4px] hover:bg-[var(--win-subtle)] transition-colors flex items-center justify-between gap-4 cursor-pointer"
+                  className="w-[calc(100%+1rem)] text-left py-2.5 px-2 -mx-2 rounded-[8px] hover:bg-[var(--win-subtle)] transition-colors flex items-center justify-between gap-4 cursor-pointer"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <AppIcon
                       packageName={app.package_name}
                       appName={app.app_name}
                       initialIcon={app.icon_base64}
-                      className="w-9 h-9 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[13px]"
+                      className="w-9 h-9 rounded-[8px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[13px]"
                       fallbackColor="var(--win-accent)"
                     />
                     <div className="min-w-0">

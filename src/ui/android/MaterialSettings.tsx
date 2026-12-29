@@ -182,7 +182,10 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
       {/* 1. Permissions & Background */}
       <section className="space-y-2">
         <SectionLabel icon={<ShieldCheck size={13} />} title="Permissions & Background" />
-        <M3Card tone="low" className="divide-y divide-[var(--m3-outline-variant)]/35 py-2">
+        <M3Card
+          tone="low"
+          className="py-2 [&>*+*]:border-t [&>*+*]:border-[color:color-mix(in_srgb,var(--m3-outline-variant)_35%,transparent)]"
+        >
           <StatusRow
             icon={<Activity size={16} />}
             title="App Usage Access"
@@ -304,6 +307,9 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
                   step="any"
                   value={customLimitGb}
                   onChange={(e) => setCustomLimitGb(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyCustomLimit();
+                  }}
                   placeholder="Enter GB"
                   className="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs font-mono outline-none"
                   style={{
@@ -327,7 +333,10 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
             )}
           </div>
 
-          <div className="border-t border-[var(--m3-outline-variant)]/35 pt-4 space-y-2.5">
+          <div
+            className="border-t pt-4 space-y-2.5"
+            style={{ borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 35%, transparent)' }}
+          >
             {/* Warning Alert Threshold */}
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -384,6 +393,9 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
                   step={1}
                   value={customThresholdInput}
                   onChange={(e) => setCustomThresholdInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') applyCustomThreshold();
+                  }}
                   placeholder="1-100"
                   className="flex-1 min-w-0 px-3 py-1.5 rounded-xl text-xs font-mono outline-none"
                   style={{
@@ -419,17 +431,19 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               Balance live update responsiveness vs battery usage
             </div>
           </div>
-          <M3ConnectedGroup
-            value={settings.polling_interval_secs.toString()}
-            onChange={(val) =>
-              onUpdateSettings({ ...settings, polling_interval_secs: parseInt(val, 10) })
-            }
-            options={[
-              { value: '30', label: 'Fast (30s)' },
-              { value: '60', label: 'Balanced (1m)' },
-              { value: '300', label: 'Eco (5m)' },
-            ]}
-          />
+          <div className="overflow-x-auto no-scrollbar">
+            <M3ConnectedGroup
+              value={settings.polling_interval_secs.toString()}
+              onChange={(val) =>
+                onUpdateSettings({ ...settings, polling_interval_secs: parseInt(val, 10) })
+              }
+              options={[
+                { value: '30', label: 'Fast (30s)' },
+                { value: '60', label: 'Balanced (1m)' },
+                { value: '300', label: 'Eco (5m)' },
+              ]}
+            />
+          </div>
         </M3Card>
       </section>
 
@@ -446,7 +460,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
             </div>
             {systemTheme?.accent_color && (
               <span
-                className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+                className="w-4 h-4 rounded-full border border-[var(--m3-outline)] shrink-0"
                 style={{ backgroundColor: systemTheme.accent_color }}
                 title={`Monet Seed: ${systemTheme.accent_color}`}
               />
@@ -483,7 +497,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               <div className="text-xs font-bold">
                 {updateInfo?.available
                   ? `Update Available: v${updateInfo.latest_version}`
-                  : `NetTrack v${systemInfo?.app_version || '1.0.0'}`}
+                  : `NetTrack v${systemInfo?.app_version || '2.0.0'}`}
               </div>
               <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
                 {updateInfo?.available
@@ -495,7 +509,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               type="button"
               onClick={onCheckForUpdates}
               disabled={isCheckingUpdate || isInstallingUpdate}
-              className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 m3-pressable cursor-pointer"
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 m3-pressable cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
               style={{
                 backgroundColor: 'var(--m3-surface-container-high)',
                 color: 'var(--m3-on-surface)',
@@ -511,7 +525,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               type="button"
               onClick={onInstallUpdate}
               disabled={isInstallingUpdate}
-              className="w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-2 m3-pressable cursor-pointer"
+              className="w-full py-2.5 rounded-full text-xs font-bold flex items-center justify-center gap-2 m3-pressable cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
               style={{
                 backgroundColor: 'var(--m3-primary)',
                 color: 'var(--m3-on-primary)',
@@ -522,7 +536,10 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
             </button>
           )}
 
-          <div className="pt-2 border-t border-[var(--m3-outline-variant)]/35 space-y-1.5 text-[11px]">
+          <div
+            className="pt-2 border-t space-y-1.5 text-[11px]"
+            style={{ borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 35%, transparent)' }}
+          >
             <div className="flex justify-between gap-3 py-1">
               <span style={{ color: 'var(--m3-on-surface-variant)' }}>Backend</span>
               <span className="font-semibold text-right truncate">
@@ -573,7 +590,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               <span style={{ color: 'var(--m3-on-surface-variant)' }}>Privacy</span>
               <span className="font-bold flex items-center gap-1" style={{ color: 'var(--m3-success)' }}>
                 <ShieldCheck size={13} />
-                100% Local
+                Local (Updates via GitHub)
               </span>
             </div>
           </div>

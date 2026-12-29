@@ -91,15 +91,17 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
           {
             label: 'Hourly Avg',
             value: formatBytes(hourlyAvg),
+            sub: activeHoursCount > 0 ? 'Per active hour' : 'No traffic',
             icon: <Layers size={14} style={{ color: 'var(--m3-success)' }} />,
           },
           {
             label: 'Active Hours',
             value: `${activeHoursCount} / 24h`,
+            sub: `${Math.round((activeHoursCount / 24) * 100)}% of day`,
             icon: <Clock size={14} style={{ color: 'var(--m3-primary)' }} />,
           },
         ].map((item) => (
-          <M3Card key={item.label} tone="low" className="p-3.5 space-y-1">
+          <M3Card key={item.label} tone="low" className="p-3.5 flex flex-col justify-between gap-1">
             <div
               className="flex items-center justify-between text-[11px]"
               style={{ color: 'var(--m3-on-surface-variant)' }}
@@ -110,9 +112,7 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
             <div className="text-sm font-bold font-mono tabular-nums truncate">
               {item.value}
             </div>
-            {item.sub && (
-              <div className="text-[10px] font-mono opacity-75 truncate">{item.sub}</div>
-            )}
+            <div className="text-[10px] font-mono opacity-75 truncate">{item.sub}</div>
           </M3Card>
         ))}
       </div>
@@ -146,29 +146,30 @@ export const MaterialAnalytics: React.FC<MaterialAnalyticsProps> = ({
                 key={hour}
                 type="button"
                 onClick={() => setSelectedHour(hour)}
-                className="flex-1 flex flex-col items-center gap-1 h-full justify-end cursor-pointer"
+                className="flex-1 min-w-0 flex flex-col items-center gap-1 h-full cursor-pointer"
+                aria-label={`${formatHour(hour)}: ${formatBytes(bytes)}`}
               >
-                <div
-                  className="w-full rounded-full transition-all duration-200"
-                  style={{
-                    height: `${heightPct}%`,
-                    background: isSelected
-                      ? 'var(--m3-primary)'
-                      : bytes > 0
-                        ? 'linear-gradient(180deg, color-mix(in srgb, var(--m3-primary) 72%, transparent) 0%, color-mix(in srgb, var(--m3-primary) 30%, transparent) 100%)'
-                        : 'var(--m3-surface-container)',
-                  }}
-                />
-                {hour % 4 === 0 && (
-                  <span
-                    className="text-[9px] font-mono"
+                <div className="flex-1 w-full flex items-end">
+                  <div
+                    className="w-full rounded-full transition-all duration-200"
                     style={{
-                      color: isSelected ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)',
+                      height: `${heightPct}%`,
+                      background: isSelected
+                        ? 'var(--m3-primary)'
+                        : bytes > 0
+                          ? 'linear-gradient(180deg, color-mix(in srgb, var(--m3-primary) 72%, transparent) 0%, color-mix(in srgb, var(--m3-primary) 30%, transparent) 100%)'
+                          : 'var(--m3-surface-container)',
                     }}
-                  >
-                    {hour}h
-                  </span>
-                )}
+                  />
+                </div>
+                <span
+                  className="h-4 leading-4 text-[9px] font-mono shrink-0"
+                  style={{
+                    color: isSelected ? 'var(--m3-primary)' : 'var(--m3-on-surface-variant)',
+                  }}
+                >
+                  {hour % 4 === 0 ? `${hour}h` : ''}
+                </span>
               </button>
             );
           })}

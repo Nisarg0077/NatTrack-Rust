@@ -68,7 +68,7 @@ export const MaterialApps: React.FC<MaterialAppsProps> = ({ apps, onSelectApp })
           placeholder="Search apps or package name..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="flex-1 bg-transparent text-sm focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent text-sm focus:outline-none placeholder:text-[var(--m3-on-surface-variant)] placeholder:opacity-70"
           style={{ color: 'var(--m3-on-surface)' }}
         />
         {searchQuery && (
@@ -85,7 +85,7 @@ export const MaterialApps: React.FC<MaterialAppsProps> = ({ apps, onSelectApp })
       </div>
 
       {/* 2. Connected Category & Sort Controls */}
-      <div className="flex flex-col gap-2 overflow-x-auto no-scrollbar">
+      <div className="flex flex-col gap-2">
         <M3ConnectedGroup
           value={category}
           onChange={setCategory}
@@ -109,7 +109,7 @@ export const MaterialApps: React.FC<MaterialAppsProps> = ({ apps, onSelectApp })
 
       {/* 3. M3 Expressive App List */}
       <M3Card tone="low" className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex items-center justify-between px-1" aria-live="polite">
           <span className="text-xs font-bold uppercase tracking-wider opacity-75">
             Applications ({filteredApps.length})
           </span>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -12,6 +12,12 @@ import {
 import { M3Card, M3LinearProgress } from './MaterialComponents';
 import { AnimatedCounter } from '../../components/common/AnimatedCounter';
 import { UsageAreaChart } from '../../components/common/UsageAreaChart';
+import { MiniSparkline } from '../../components/common/MiniSparkline';
+import {
+  ChartWindowFilter,
+  sliceHourlyWindow,
+  type ChartWindow,
+} from '../../components/common/ChartWindowFilter';
 import { AppIcon } from '../../components/common/AppIcon';
 import { TauriClient } from '../../services/tauri';
 import { formatBytes } from '../../utils/formatters';
@@ -28,6 +34,8 @@ export interface MaterialDashboardProps {
   filteredSummary?: DailyTelemetry | null;
   apps?: AppUsage[];
   filter?: DateRangeFilter;
+  rxHistory?: number[];
+  txHistory?: number[];
   onSelectApp: (app: AppUsage) => void;
   onViewAllApps: () => void;
   monthlyLimitMb?: number | null;
@@ -47,12 +55,26 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
   filteredSummary,
   apps,
   filter = 'today',
+  rxHistory = [],
+  txHistory = [],
   onSelectApp,
   onViewAllApps,
   monthlyLimitMb = 51200,
   alertThresholdPercent = 85,
   androidPermissions,
 }) => {
+  const [chartWindow, setChartWindow] = useState<ChartWindow>('24h');
+
+  if (!data) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <M3Card tone="primary" className="rounded-[28px] h-[210px] opacity-60" />
+        <M3Card tone="low" className="h-[88px] opacity-50" />
+        <M3Card tone="low" className="h-[200px] opacity-50" />
+      </div>
+    );
+  }
+
   const isToday = filter === 'today';
   const activeSummary = !isToday && filteredSummary ? filteredSummary : data?.daily_summary;
   const activeAppsList = !isToday && apps ? apps : data?.top_apps ?? [];
@@ -73,12 +95,17 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
   const isOverQuota = hasQuotaLimit && quotaPercent >= 100;
   const isNearQuota = hasQuotaLimit && rawThreshold > 0 && quotaPercent >= rawThreshold;
 
+  const now = new Date();
+  const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysRemaining = Math.max(1, lastDayOfMonth - now.getDate());
+
   const formatPeakRange = (hour: number) => {
     if (hour < 0 || hour >= 24) return 'N/A';
     const start = hour.toString().padStart(2, '0');
     const end = ((hour + 1) % 24).toString().padStart(2, '0');
     return `${start}:00–${end}:00`;
   };
+  const chartSlice = sliceHourlyWindow(activeSummary?.hourly_distribution ?? [], chartWindow);
 
   return (
     <div className="space-y-4">
@@ -110,12 +137,12 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
 
       {/* 1. Expressive Hero Total Usage Card (primaryContainer) */}
       <M3Card tone="primary" className="rounded-[28px] p-5 space-y-4">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider opacity-80">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider opacity-80 truncate">
             Total Network Usage • {FILTER_LABELS[filter]}
           </span>
           <span
-            className="px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5"
+            className="px-3 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1.5 shrink-0"
             style={{
               backgroundColor: 'var(--m3-surface-container-low)',
               color: 'var(--m3-on-surface)',
@@ -133,7 +160,7 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
         {/* 3 Expressive Tonal Sub-Tiles */}
         <div className="grid grid-cols-3 gap-2">
           <div
-            className="p-3 rounded-[18px] flex flex-col items-center text-center"
+            className="px-2 py-2.5 rounded-[18px] flex flex-col items-center text-center min-w-0"
             style={{
               backgroundColor: 'var(--m3-surface-container-low)',
               color: 'var(--m3-on-surface)',
@@ -144,10 +171,17 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
               <AnimatedCounter value={rxBytes} formatter={(n) => formatBytes(Math.round(n))} />
             </span>
             <span className="text-[10px] opacity-70">Download</span>
+            {isToday ? (
+              <MiniSparkline data={rxHistory} color="var(--m3-primary)" height={16} className="mt-1" />
+            ) : (
+              <div className="h-4 mt-1 flex items-center text-[9px] font-mono opacity-55">
+                {FILTER_LABELS[filter]}
+              </div>
+            )}
           </div>
 
           <div
-            className="p-3 rounded-[18px] flex flex-col items-center text-center"
+            className="px-2 py-2.5 rounded-[18px] flex flex-col items-center text-center min-w-0"
             style={{
               backgroundColor: 'var(--m3-surface-container-low)',
               color: 'var(--m3-on-surface)',
@@ -158,17 +192,24 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
               <AnimatedCounter value={txBytes} formatter={(n) => formatBytes(Math.round(n))} />
             </span>
             <span className="text-[10px] opacity-70">Upload</span>
+            {isToday ? (
+              <MiniSparkline data={txHistory} color="var(--m3-tertiary)" height={16} className="mt-1" />
+            ) : (
+              <div className="h-4 mt-1 flex items-center text-[9px] font-mono opacity-55">
+                {FILTER_LABELS[filter]}
+              </div>
+            )}
           </div>
 
           <div
-            className="p-3 rounded-[18px] flex flex-col items-center text-center"
+            className="px-2 py-2.5 rounded-[18px] flex flex-col items-center text-center min-w-0"
             style={{
               backgroundColor: 'var(--m3-surface-container-low)',
               color: 'var(--m3-on-surface)',
             }}
           >
             <Clock size={17} style={{ color: 'var(--m3-success)' }} />
-            <span className="text-[11px] font-bold mt-1.5 tabular-nums truncate w-full">
+            <span className="text-[10.5px] font-bold mt-1.5 tabular-nums truncate w-full">
               {formatPeakRange(peakHour)}
             </span>
             <span className="text-[10px] opacity-70">Peak</span>
@@ -196,7 +237,7 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
                     ? 'Limit exceeded'
                     : isNearQuota
                       ? `Approaching ${rawThreshold}% threshold`
-                      : `${quotaPercent.toFixed(1)}% of ${formatBytes(monthlyLimitBytes)}`}
+                      : `${quotaPercent.toFixed(1)}% of ${formatBytes(monthlyLimitBytes)} • ${daysRemaining}d left`}
               </div>
             </div>
           </div>
@@ -214,17 +255,22 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
       </M3Card>
 
       {/* 3. Usage Trends Chart */}
-      <M3Card tone="low" className="space-y-2">
-        <div className="flex items-center justify-between">
+      <M3Card tone="low" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold">Usage Trends</h3>
             <p className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
-              24-hour distribution curve • {FILTER_LABELS[filter]}
+              {chartSlice.label} • {formatBytes(chartSlice.total)} • {FILTER_LABELS[filter]}
             </p>
           </div>
         </div>
+        <ChartWindowFilter
+          value={chartWindow}
+          onChange={setChartWindow}
+          variant="android"
+        />
         <UsageAreaChart
-          dataPoints={activeSummary?.hourly_distribution ?? []}
+          dataPoints={chartSlice.points}
           accentColor="var(--m3-primary)"
           gradientId="m3AreaGrad"
           height={150}
@@ -289,10 +335,12 @@ export const MaterialDashboard: React.FC<MaterialDashboardProps> = ({
             })
           ) : (
             <div
-              className="py-8 text-center text-xs"
+              className="py-8 px-4 text-center text-xs"
               style={{ color: 'var(--m3-on-surface-variant)' }}
             >
-              No network activity recorded for this timeframe.
+              {isToday
+                ? 'No network activity recorded yet today.'
+                : `No traffic recorded for ${FILTER_LABELS[filter]} yet — keep NetTrack running to build history.`}
             </div>
           )}
         </div>

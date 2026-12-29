@@ -104,6 +104,7 @@ export const CustomDateRangePicker: React.FC<CustomDateRangePickerProps> = ({
             type="number"
             min={1}
             max={365}
+            aria-label="Duration amount"
             value={customAmount}
             onChange={(e) => handleAmountChange(e.target.value)}
             className="w-16 px-2.5 py-1.5 rounded-xl text-xs font-mono outline-none"
@@ -149,15 +150,16 @@ export const CustomDateRangePicker: React.FC<CustomDateRangePickerProps> = ({
   }
 
   return (
-    <div className="p-3 rounded-xl bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-3">
+    <div className="p-3 rounded-[12px] bg-[var(--win-subtle)] border border-[var(--win-stroke)] space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <input
           type="number"
           min={1}
           max={365}
+          aria-label="Duration amount"
           value={customAmount}
           onChange={(e) => handleAmountChange(e.target.value)}
-          className="w-20 px-2.5 py-1.5 rounded-lg text-[12px] font-mono bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
+          className="w-20 px-2.5 py-1.5 rounded-[8px] text-[12px] font-mono bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] outline-none"
         />
         {renderUnitControl(customUnit, handleUnitChange)}
       </div>
@@ -168,7 +170,7 @@ export const CustomDateRangePicker: React.FC<CustomDateRangePickerProps> = ({
             type="date"
             value={customStart}
             onChange={(e) => setCustomStart(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] font-mono outline-none"
+            className="px-2 py-1 rounded-[8px] bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] font-mono outline-none"
           />
         </label>
         <label className="flex items-center gap-1.5 text-[var(--win-text-secondary)]">
@@ -177,7 +179,7 @@ export const CustomDateRangePicker: React.FC<CustomDateRangePickerProps> = ({
             type="date"
             value={customEnd}
             onChange={(e) => setCustomEnd(e.target.value)}
-            className="px-2 py-1 rounded-lg bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] font-mono outline-none"
+            className="px-2 py-1 rounded-[8px] bg-[var(--win-layer)] border border-[var(--win-stroke-strong)] text-[var(--win-text-primary)] font-mono outline-none"
           />
         </label>
       </div>

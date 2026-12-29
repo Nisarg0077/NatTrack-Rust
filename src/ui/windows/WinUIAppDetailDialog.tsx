@@ -31,7 +31,7 @@ export const WinUIAppDetailDialog: React.FC<WinUIAppDetailDialogProps> = ({ app,
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="winui-overlay-enter fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{
         backgroundColor: 'rgba(0, 0, 0, 0.34)',
         backdropFilter: 'blur(3px)',
@@ -40,17 +40,20 @@ export const WinUIAppDetailDialog: React.FC<WinUIAppDetailDialogProps> = ({ app,
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[var(--win-stroke-strong)] overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label={app.app_name}
+        className="winui-dialog-enter w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl border border-[var(--win-stroke-strong)] overflow-hidden"
         style={{
-          backgroundColor: 'var(--win-card-secondary)',
-          backdropFilter: 'blur(32px) saturate(160%)',
-          WebkitBackdropFilter: 'blur(32px) saturate(160%)',
+          backgroundColor: 'var(--win-glass-dialog)',
+          backdropFilter: 'var(--win-glass-pill-filter)',
+          WebkitBackdropFilter: 'var(--win-glass-pill-filter)',
           boxShadow: 'var(--win-shadow-dialog)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* ContentDialog Header */}
-        <div className="px-6 pt-5 pb-4 flex items-center justify-between gap-3 border-b border-[var(--win-stroke)]">
+        <div className="px-6 pt-5 pb-4 flex items-center justify-between gap-3 border-b border-[var(--win-stroke)] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <AppIcon
               packageName={app.package_name}
@@ -79,7 +82,7 @@ export const WinUIAppDetailDialog: React.FC<WinUIAppDetailDialogProps> = ({ app,
         </div>
 
         {/* ContentDialog Body */}
-        <div className="px-6 py-4 space-y-3.5">
+        <div className="px-6 py-4 space-y-3.5 overflow-y-auto flex-1 min-h-0">
           {/* KPI Tiles */}
           <div className="grid grid-cols-3 gap-2.5">
             <div className="p-3 rounded-[10px] bg-[var(--win-subtle)] border border-[var(--win-stroke)]">
@@ -157,7 +160,7 @@ export const WinUIAppDetailDialog: React.FC<WinUIAppDetailDialogProps> = ({ app,
         </div>
 
         {/* ContentDialog Footer */}
-        <div className="px-6 py-3.5 bg-[var(--win-subtle)] border-t border-[var(--win-stroke)] flex justify-end">
+        <div className="px-6 py-3.5 bg-[var(--win-subtle)] border-t border-[var(--win-stroke)] flex justify-end shrink-0">
           <WinUIButton variant="accent" onClick={onClose} className="min-w-[92px]">
             Close
           </WinUIButton>

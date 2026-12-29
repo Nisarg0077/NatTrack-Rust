@@ -85,6 +85,11 @@ export function useTelemetry() {
       document.documentElement.classList.remove('theme-dark', 'theme-light');
       document.documentElement.classList.add(resolved === 'light' ? 'theme-light' : 'theme-dark');
 
+      const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeColorMeta) {
+        themeColorMeta.setAttribute('content', resolved === 'light' ? '#F3F5FA' : '#111318');
+      }
+
       const uiTarget = platform === 'android' ? 'android' : 'windows';
       applyMonetTheme(uiTarget, resolved === 'dark', monetEnabled, osTheme);
 
@@ -465,7 +470,10 @@ export function useTelemetry() {
         let displayPath = result.file_path;
 
         if (systemInfo?.platform === 'android') {
-          const mime = format === 'csv' ? 'text/csv' : 'application/vnd.ms-excel';
+          const mime =
+            format === 'csv'
+              ? 'text/csv'
+              : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
           const publicPaths = await TauriClient.saveAndroidPublicFile(
             result.file_path,
             result.file_name,

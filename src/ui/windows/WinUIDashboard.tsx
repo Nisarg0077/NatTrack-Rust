@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowDownCircle,
   ArrowUpCircle,
@@ -11,6 +11,12 @@ import {
 import { WinUICard, WinUIButton, WinUIProgressBar } from './WinUIComponents';
 import { AnimatedCounter } from '../../components/common/AnimatedCounter';
 import { UsageAreaChart } from '../../components/common/UsageAreaChart';
+import { MiniSparkline } from '../../components/common/MiniSparkline';
+import {
+  ChartWindowFilter,
+  sliceHourlyWindow,
+  type ChartWindow,
+} from '../../components/common/ChartWindowFilter';
 import { AppIcon } from '../../components/common/AppIcon';
 import { formatBitsPerSec, formatBytes } from '../../utils/formatters';
 import type {
@@ -25,6 +31,8 @@ export interface WinUIDashboardProps {
   filteredSummary?: DailyTelemetry | null;
   apps?: AppUsage[];
   filter: DateRangeFilter;
+  rxHistory?: number[];
+  txHistory?: number[];
   onSelectApp: (app: AppUsage) => void;
   onViewAllApps: () => void;
   monthlyLimitMb?: number | null;
@@ -43,11 +51,32 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
   filteredSummary,
   apps,
   filter,
+  rxHistory = [],
+  txHistory = [],
   onSelectApp,
   onViewAllApps,
   monthlyLimitMb = 51200,
   alertThresholdPercent = 85,
 }) => {
+  const [chartWindow, setChartWindow] = useState<ChartWindow>('24h');
+
+  if (!data) {
+    return (
+      <div className="space-y-4 animate-pulse">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <WinUICard key={i} className="h-[88px] opacity-60" />
+          ))}
+        </div>
+        <WinUICard className="h-[74px] opacity-50" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <WinUICard className="lg:col-span-7 h-[280px] opacity-50" />
+          <WinUICard className="lg:col-span-5 h-[280px] opacity-50" />
+        </div>
+      </div>
+    );
+  }
+
   const isToday = filter === 'today';
   const rxSpeed = formatBitsPerSec(data?.speed.current_rx_bps ?? 0);
   const txSpeed = formatBitsPerSec(data?.speed.current_tx_bps ?? 0);
@@ -62,6 +91,7 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
   const activeAppsCount = activeAppsList.length;
   const topApps = activeAppsList.slice(0, 5);
   const activeInterface = data?.active_interface || 'Ethernet / Wi-Fi';
+  const chartSlice = sliceHourlyWindow(activeSummary?.hourly_distribution ?? [], chartWindow);
 
   const monthlyUsedBytes = data?.monthly_total_bytes ?? totalBytes;
   const rawLimitMb = monthlyLimitMb ?? 51200;
@@ -82,24 +112,32 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
       value: isToday ? `${rxSpeed.value} ${rxSpeed.unit}` : formatBytes(rxBytes),
       numeric: isToday ? data?.speed.current_rx_bps ?? 0 : rxBytes,
       icon: <ArrowDownCircle size={16} style={{ color: 'var(--win-accent)' }} />,
+      sparkline: isToday ? rxHistory : undefined,
+      sparkColor: 'var(--win-accent)',
     },
     {
       label: isToday ? 'Live Upload Rate' : 'Total Uploaded',
       value: isToday ? `${txSpeed.value} ${txSpeed.unit}` : formatBytes(txBytes),
       numeric: isToday ? data?.speed.current_tx_bps ?? 0 : txBytes,
-      icon: <ArrowUpCircle size={16} style={{ color: '#9D85FF' }} />,
+      icon: <ArrowUpCircle size={16} style={{ color: 'var(--win-success)' }} />,
+      sparkline: isToday ? txHistory : undefined,
+      sparkColor: 'var(--win-success)',
     },
     {
       label: `↓ ${formatBytes(rxBytes)}  •  ↑ ${formatBytes(txBytes)}`,
       value: formatBytes(totalBytes),
       numeric: totalBytes,
-      icon: <PieChart size={16} style={{ color: 'var(--win-success)' }} />,
+      icon: <PieChart size={16} style={{ color: 'var(--win-accent)' }} />,
+      sparkline: undefined,
+      sparkColor: 'var(--win-accent)',
     },
     {
       label: `${activeAppsCount} Active Apps • Peak ${peakHour.toString().padStart(2, '0')}:00`,
       value: activeInterface,
       numeric: null,
       icon: <Activity size={16} style={{ color: 'var(--win-warning)' }} />,
+      sparkline: undefined,
+      sparkColor: 'var(--win-warning)',
     },
   ];
 
@@ -108,8 +146,8 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
       {/* 1. Top KPI Ribbon */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {kpiCards.map((kpi, idx) => (
-          <WinUICard key={idx} interactive className="flex flex-col justify-between">
-            <div className="flex items-center gap-2 mb-2">
+          <WinUICard key={idx} interactive className="flex flex-col justify-between gap-1.5">
+            <div className="flex items-center gap-2">
               {kpi.icon}
               <span className="text-[12px] text-[var(--win-text-secondary)] truncate">
                 {kpi.label}
@@ -122,14 +160,17 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
                 kpi.value
               )}
             </div>
+            {kpi.sparkline && (
+              <MiniSparkline data={kpi.sparkline} color={kpi.sparkColor} height={24} className="mt-0.5" />
+            )}
           </WinUICard>
         ))}
       </div>
 
       {/* 2. Monthly Data Quota Card */}
       <WinUICard>
-        <div className="flex items-center justify-between gap-3 mb-2.5">
-          <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             {isOverQuota ? (
               <ShieldAlert size={16} style={{ color: 'var(--win-critical)' }} />
             ) : isNearQuota ? (
@@ -170,12 +211,19 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
       {/* 3. Main 2-Pane Split: Usage Trends + Top Applications */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <WinUICard
-          className="lg:col-span-7"
+          className="lg:col-span-7 space-y-3"
           title="Bandwidth Trends"
-          subtitle={`Hourly network traffic distribution • ${FILTER_LABELS[filter]}`}
+          subtitle={`${chartSlice.label} • ${formatBytes(chartSlice.total)} • ${FILTER_LABELS[filter]}`}
+          action={
+            <ChartWindowFilter
+              value={chartWindow}
+              onChange={setChartWindow}
+              variant="windows"
+            />
+          }
         >
           <UsageAreaChart
-            dataPoints={activeSummary?.hourly_distribution ?? []}
+            dataPoints={chartSlice.points}
             accentColor="var(--win-accent)"
             gradientId="winuiAreaGrad"
             height={210}
@@ -202,15 +250,15 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
                     key={app.package_name}
                     type="button"
                     onClick={() => onSelectApp(app)}
-                    className="w-full text-left py-2.5 px-2 -mx-2 rounded-[4px] hover:bg-[var(--win-subtle)] transition-colors cursor-pointer block"
+                    className="w-[calc(100%+1rem)] text-left py-2.5 px-2 -mx-2 rounded-[8px] hover:bg-[var(--win-subtle)] transition-colors cursor-pointer block"
                   >
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <AppIcon
                           packageName={app.package_name}
                           appName={app.app_name}
                           initialIcon={app.icon_base64}
-                          className="w-8 h-8 rounded-[6px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[12px]"
+                          className="w-8 h-8 rounded-[8px] bg-[var(--win-subtle-hover)] border border-[var(--win-stroke)] text-[12px]"
                           fallbackColor="var(--win-accent)"
                         />
                         <div className="min-w-0">
@@ -236,8 +284,10 @@ export const WinUIDashboard: React.FC<WinUIDashboardProps> = ({
                 );
               })
             ) : (
-              <div className="py-10 text-center text-[12px] text-[var(--win-text-secondary)]">
-                No network activity recorded for this timeframe.
+              <div className="py-10 px-4 text-center text-[12px] text-[var(--win-text-secondary)]">
+                {isToday
+                  ? 'No network activity recorded yet today.'
+                  : `No traffic recorded for ${FILTER_LABELS[filter]} yet — keep NetTrack running to build history.`}
               </div>
             )}
           </div>

@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
 
 /* -------------------------------------------------------------------------- */
 /* Material 3 Expressive Tonal Card                                           */
@@ -19,8 +20,17 @@ export const M3Card: React.FC<M3CardProps> = ({
   ...props
 }) => {
   const toneStyles: Record<string, React.CSSProperties> = {
-    low: { backgroundColor: 'var(--m3-surface-container-low)', color: 'var(--m3-on-surface)' },
-    default: { backgroundColor: 'var(--m3-surface-container)', color: 'var(--m3-on-surface)' },
+    low: {
+      backgroundColor: 'var(--m3-surface-container-low)',
+      color: 'var(--m3-on-surface)',
+      border: '1px solid var(--nt-glass-border, var(--m3-outline-variant))',
+      boxShadow: 'var(--nt-glass-shadow, none)',
+    },
+    default: {
+      backgroundColor: 'var(--m3-surface-container)',
+      color: 'var(--m3-on-surface)',
+      border: '1px solid var(--nt-glass-border, var(--m3-outline-variant))',
+    },
     high: { backgroundColor: 'var(--m3-surface-container-high)', color: 'var(--m3-on-surface)' },
     primary: { backgroundColor: 'var(--m3-primary-container)', color: 'var(--m3-on-primary-container)' },
     secondary: { backgroundColor: 'var(--m3-secondary-container)', color: 'var(--m3-on-secondary-container)' },
@@ -29,10 +39,12 @@ export const M3Card: React.FC<M3CardProps> = ({
 
   return (
     <div
-      className={clsx(
-        'rounded-[24px] p-4',
-        interactive && 'm3-pressable cursor-pointer',
-        className
+      className={twMerge(
+        clsx(
+          'rounded-[24px] p-4',
+          interactive && 'm3-pressable cursor-pointer',
+          className
+        )
       )}
       style={{ ...toneStyles[tone], ...style }}
       {...props}
@@ -62,32 +74,93 @@ export function M3ConnectedGroup<T extends string>({
   onChange: (val: T) => void;
   className?: string;
 }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMeasuredRef = useRef(false);
+  const [animate, setAnimate] = useState(false);
+  const [indicator, setIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    const validKeys = new Set<string>(options.map((o) => o.value));
+    for (const k of Object.keys(btnRefs.current)) {
+      if (!validKeys.has(k)) delete btnRefs.current[k];
+    }
+
+    const update = () => {
+      const btn = btnRefs.current[value];
+      if (!btn) return;
+      setIndicator({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+      if (!hasMeasuredRef.current) {
+        hasMeasuredRef.current = true;
+        requestAnimationFrame(() => setAnimate(true));
+      }
+    };
+    update();
+
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [value, options]);
+
   return (
-    <div className={clsx('flex items-center gap-1.5', className)}>
+    <div
+      ref={containerRef}
+      role="tablist"
+      className={twMerge(
+        clsx(
+          'relative flex w-full items-center gap-1 p-1 rounded-full overflow-x-auto no-scrollbar',
+          className
+        )
+      )}
+      style={{ backgroundColor: 'var(--m3-surface-container-high)' }}
+    >
+      {/* Smooth sliding Monet-aware pill indicator */}
+      <span
+        aria-hidden="true"
+        className="absolute top-1 bottom-1 left-0 rounded-full pointer-events-none"
+        style={{
+          backgroundColor: 'var(--m3-primary-container)',
+          transform: `translateX(${indicator.left}px)`,
+          width: `${indicator.width}px`,
+          opacity: indicator.ready && indicator.width > 0 ? 1 : 0,
+          transition: animate
+            ? 'transform 300ms cubic-bezier(0.34, 1.24, 0.64, 1), width 300ms cubic-bezier(0.34, 1.24, 0.64, 1), opacity 160ms ease-out'
+            : 'none',
+          willChange: 'transform, width',
+        }}
+      />
+
       {options.map((opt) => {
         const active = opt.value === value;
+        const isCompact = options.length >= 5;
+        const showCheck = active && options.length <= 3;
         return (
           <button
             key={opt.value}
+            ref={(el) => {
+              btnRefs.current[opt.value] = el;
+            }}
             type="button"
+            role="tab"
+            aria-selected={active}
             onClick={() => onChange(opt.value)}
             className={clsx(
-              'm3-spring inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold cursor-pointer select-none active:scale-95',
-              active ? 'rounded-full' : 'rounded-[14px]'
+              'relative z-10 flex-1 min-w-fit m3-spring inline-flex items-center justify-center gap-1.5 py-1.5 font-semibold whitespace-nowrap cursor-pointer select-none active:scale-95 rounded-full',
+              isCompact ? 'px-2 text-[11px]' : 'px-3 text-xs'
             )}
-            style={
-              active
-                ? {
-                    backgroundColor: 'var(--m3-primary-container)',
-                    color: 'var(--m3-on-primary-container)',
-                  }
-                : {
-                    backgroundColor: 'var(--m3-surface-container-high)',
-                    color: 'var(--m3-on-surface-variant)',
-                  }
-            }
+            style={{
+              color: active
+                ? 'var(--m3-on-primary-container)'
+                : 'var(--m3-on-surface-variant)',
+            }}
           >
-            {active ? <Check size={14} strokeWidth={2.5} /> : opt.icon}
+            {showCheck ? <Check size={13} strokeWidth={2.5} className="m3-check-pop shrink-0" /> : opt.icon}
             <span>{opt.label}</span>
           </button>
         );
@@ -166,7 +239,7 @@ export const M3LinearProgress: React.FC<{
   value: number;
   tone?: 'primary' | 'warning' | 'error' | 'success';
 }> = ({ value, tone = 'primary' }) => {
-  const clamped = Math.max(2, Math.min(100, value));
+  const clamped = value <= 0 ? 0 : Math.max(3, Math.min(100, value));
   const color =
     tone === 'error'
       ? 'var(--m3-error)'

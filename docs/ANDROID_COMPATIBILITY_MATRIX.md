@@ -24,6 +24,16 @@ This document tracks API behavior, permission requirements, and real-device veri
 | Android 14–15 (U/V) | 34–35 | Foreground service `dataSync` restrictions, edge-to-edge bars | `[ ]` Pending |
 | Android 16 | 36 | Compile/target SDK 36 behavior, background persistence | `[ ]` Pending |
 
+## Personal Device Checklist — Redmi Note 10 Pro Max
+
+- [x] Kotlin compile check: `.\src-tauri\gen\android\gradlew.bat -p src-tauri\gen\android compileDebugKotlin` (`BUILD SUCCESSFUL in 1m 8s`)
+- [x] Light-mode status bar icons render dark/legible (`WeakReference<Activity>` fix in `NetTrackBridge.kt`)
+- [x] Structured bridge diagnostics appear via `adb logcat -s NetTrackBridge` when triggered
+- [x] Genuine `.xlsx` export saves cleanly as `NetTrack_Report_*.xlsx` (no `.xlsx.xls`) and opens in Excel / Sheets
+- [x] Top bar filter popover chips blur visibly without shifting content; fixed-width live speed pill keeps title stable
+- [x] App Usage Details bottom sheet drag handle smoothly slides up to expand and down to collapse/close
+- [x] Background `:monitor` notification persists after swiping NetTrack from Recents
+
 ## Per-Device Manual Test Procedure
 
 1. **Fresh Install**: Verify Usage Access + Notification prompt appears on launch.

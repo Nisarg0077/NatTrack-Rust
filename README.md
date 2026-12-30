@@ -1,7 +1,7 @@
 # 🌐 NetTrack Rust — Cross-Platform Network Telemetry Suite
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-2.1.0-6E56CF?style=for-the-badge" alt="Version 2.1.0" />
+  <img src="https://img.shields.io/badge/Version-2.2.0-6E56CF?style=for-the-badge" alt="Version 2.2.0" />
   <img src="https://img.shields.io/badge/Rust-1.75+-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust" />
   <img src="https://img.shields.io/badge/Tauri-2.x-blue?style=for-the-badge&logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React 19" />
@@ -21,7 +21,7 @@ The codebase enforces a strict separation between system telemetry and presentat
 - **Domain State (`src/hooks/useTelemetry.ts`)**: A presentation-agnostic React hook coordinating 1-second throughput polling, date-range filtering, theme persistence, and export workflows.
 - **Platform-Native Interfaces (`src/ui/windows/` & `src/ui/android/`)**: Automatically selects **WinUI 3** on desktop or **Material 3 Expressive** on mobile.
 
-> **Local-First Privacy**: All network metrics are collected, processed, and persisted locally on-device with zero cloud telemetry. The only external request is an optional, user-initiated check against GitHub Releases for app updates.
+> **Local-First Privacy**: All network metrics are collected, processed, and persisted locally on-device with zero cloud telemetry. The only external request is checking GitHub Releases for app updates (enabled on startup by default and configurable/disableable in Settings).
 
 ---
 

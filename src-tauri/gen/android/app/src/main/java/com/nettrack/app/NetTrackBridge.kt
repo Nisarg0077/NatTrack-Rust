@@ -24,6 +24,7 @@ import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
+import android.util.Log
 import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
@@ -38,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object NetTrackBridge {
 
+  private const val TAG = "NetTrackBridge"
   private val iconCache = ConcurrentHashMap<String, String>()
   @Volatile private var currentActivityRef: WeakReference<Activity>? = null
   @Volatile private var lastIsDark: Boolean? = null
@@ -119,7 +121,8 @@ object NetTrackBridge {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
       }
       context.startActivity(intent)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "openDownloadsFolder failed: ${e.message}")
     }
   }
 
@@ -150,7 +153,8 @@ object NetTrackBridge {
       } else {
         false
       }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "hasUsageStatsPermission check failed: ${e.message}")
       false
     }
   }
@@ -165,7 +169,8 @@ object NetTrackBridge {
       } else {
         NotificationManagerCompat.from(context).areNotificationsEnabled()
       }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "hasNotificationPermission check failed: ${e.message}")
       false
     }
   }
@@ -238,7 +243,8 @@ object NetTrackBridge {
       }
 
       Pair(grandTotal, topLabel)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "getTodaySummaryForNotification failed: ${e.message}")
       Pair(0L, "")
     }
   }
@@ -264,7 +270,8 @@ object NetTrackBridge {
     return try {
       val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
       pm.isIgnoringBatteryOptimizations(context.packageName)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "isIgnoringBatteryOptimizations failed: ${e.message}")
       false
     }
   }
@@ -284,7 +291,8 @@ object NetTrackBridge {
           addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(fallback)
-      } catch (_: Exception) {
+      } catch (e: Exception) {
+        Log.w(TAG, "requestBatteryOptimization fallback failed: ${e.message}")
       }
     }
   }
@@ -465,7 +473,8 @@ object NetTrackBridge {
       }
 
       results.toTypedArray()
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "getPerAppUsage failed: ${e.message}")
       emptyArray()
     }
   }
@@ -563,7 +572,8 @@ object NetTrackBridge {
         outFile.writeBytes(content)
         outFile.absolutePath
       }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+      Log.w(TAG, "writeToMediaOrLegacy($fileName) failed: ${e.message}")
       null
     }
   }
@@ -598,7 +608,8 @@ object NetTrackBridge {
           val file = File(File(root, "NetTrack/$subFolder"), fileName)
           if (file.exists() && file.delete()) deletedAny = true
         }
-      } catch (_: Exception) {
+      } catch (e: Exception) {
+        Log.w(TAG, "deletePublicFile($fileName, $baseDir) failed: ${e.message}")
       }
     }
     return deletedAny
@@ -717,7 +728,8 @@ object NetTrackBridge {
           )
         )
         "$isDark|$accent|true|$primary|$secondary|$tertiary|$surface"
-      } catch (_: Exception) {
+      } catch (e: Exception) {
+        Log.w(TAG, "Monet dynamic color lookup failed: ${e.message}")
         "$isDark||false||||"
       }
     }

@@ -13,8 +13,10 @@ import {
   BatteryCharging,
   Palette,
   Info,
+  Sparkles,
 } from 'lucide-react';
 import { M3Card, M3ConnectedGroup, M3Switch } from './MaterialComponents';
+import { ChangelogModal } from '../../components/common/ChangelogModal';
 import { TauriClient } from '../../services/tauri';
 import type {
   TelemetrySettings,
@@ -140,6 +142,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
     currentThreshold > 0 ? String(currentThreshold) : '80'
   );
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   useEffect(() => {
     TauriClient.getDiagnostics().then(setDiagnostics).catch(() => {});
@@ -497,7 +500,7 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               <div className="text-xs font-bold">
                 {updateInfo?.available
                   ? `Update Available: v${updateInfo.latest_version}`
-                  : `NetTrack v${systemInfo?.app_version || '2.1.0'}`}
+                  : `NetTrack v${systemInfo?.app_version || '2.2.0'}`}
               </div>
               <div className="text-[11px]" style={{ color: 'var(--m3-on-surface-variant)' }}>
                 {updateInfo?.available
@@ -505,19 +508,33 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
                   : 'Check GitHub Releases for newer builds'}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={onCheckForUpdates}
-              disabled={isCheckingUpdate || isInstallingUpdate}
-              className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 shrink-0 m3-pressable cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
-              style={{
-                backgroundColor: 'var(--m3-surface-container-high)',
-                color: 'var(--m3-on-surface)',
-              }}
-            >
-              <RefreshCw size={12} className={isCheckingUpdate ? 'animate-spin' : ''} />
-              <span>{isCheckingUpdate ? 'Checking' : 'Check'}</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowChangelog(true)}
+                className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1 m3-pressable cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--m3-secondary-container)',
+                  color: 'var(--m3-on-secondary-container)',
+                }}
+              >
+                <Sparkles size={12} />
+                <span>What&apos;s New</span>
+              </button>
+              <button
+                type="button"
+                onClick={onCheckForUpdates}
+                disabled={isCheckingUpdate || isInstallingUpdate}
+                className="px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1.5 m3-pressable cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                style={{
+                  backgroundColor: 'var(--m3-surface-container-high)',
+                  color: 'var(--m3-on-surface)',
+                }}
+              >
+                <RefreshCw size={12} className={isCheckingUpdate ? 'animate-spin' : ''} />
+                <span>{isCheckingUpdate ? 'Checking' : 'Check'}</span>
+              </button>
+            </div>
           </div>
 
           {updateInfo?.available && (
@@ -535,6 +552,20 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
               <span>{isInstallingUpdate ? 'Downloading APK...' : 'Download & Install Update'}</span>
             </button>
           )}
+
+          <div
+            className="pt-2 border-t"
+            style={{ borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 35%, transparent)' }}
+          >
+            <M3Switch
+              label="Auto-check Updates"
+              description="Query GitHub Releases when NetTrack opens"
+              checked={settings.auto_check_updates ?? true}
+              onChange={(checked) =>
+                onUpdateSettings({ ...settings, auto_check_updates: checked })
+              }
+            />
+          </div>
 
           <div
             className="pt-2 border-t space-y-1.5 text-[11px]"
@@ -596,6 +627,13 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
           </div>
         </M3Card>
       </section>
+
+      <ChangelogModal
+        isOpen={showChangelog}
+        onClose={() => setShowChangelog(false)}
+        currentVersion={systemInfo?.app_version || '2.2.0'}
+        variant="android"
+      />
     </div>
   );
 };

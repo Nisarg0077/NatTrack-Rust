@@ -357,7 +357,11 @@ impl Exporter {
         );
 
         let mut row_num = 9usize;
+        let mut attributed_rx = 0u64;
+        let mut attributed_tx = 0u64;
         for app in apps {
+            attributed_rx = attributed_rx.saturating_add(app.rx_bytes);
+            attributed_tx = attributed_tx.saturating_add(app.tx_bytes);
             let share_ratio = if total_combined > 0 {
                 app.total_bytes as f64 / total_combined as f64
             } else {
@@ -387,6 +391,40 @@ impl Exporter {
                 tx = app.tx_bytes,
                 tot = app.total_bytes,
                 share = share_ratio,
+            ));
+            row_num += 1;
+        }
+
+        // Explicitly show unattributed traffic so per-app shares + unattributed reconcile to system total
+        let unattr_rx = system_rx.saturating_sub(attributed_rx);
+        let unattr_tx = system_tx.saturating_sub(attributed_tx);
+        let unattr_total = unattr_rx.saturating_add(unattr_tx);
+        if unattr_total > 0 {
+            let unattr_share = if total_combined > 0 {
+                unattr_total as f64 / total_combined as f64
+            } else {
+                0.0
+            };
+            sheet.push_str(&format!(
+                "    <row r=\"{r}\">\
+<c r=\"A{r}\" t=\"inlineStr\"><is><t>Unattributed / Other Traffic</t></is></c>\
+<c r=\"B{r}\" t=\"inlineStr\"><is><t>system-unattributed</t></is></c>\
+<c r=\"C{r}\" t=\"inlineStr\"><is><t>{rx_h}</t></is></c>\
+<c r=\"D{r}\" t=\"inlineStr\"><is><t>{tx_h}</t></is></c>\
+<c r=\"E{r}\" t=\"inlineStr\"><is><t>{tot_h}</t></is></c>\
+<c r=\"F{r}\" s=\"5\" t=\"n\"><v>{rx}</v></c>\
+<c r=\"G{r}\" s=\"5\" t=\"n\"><v>{tx}</v></c>\
+<c r=\"H{r}\" s=\"5\" t=\"n\"><v>{tot}</v></c>\
+<c r=\"I{r}\" s=\"6\" t=\"n\"><v>{share:.6}</v></c>\
+</row>\n",
+                r = row_num,
+                rx_h = Self::format_bytes(unattr_rx),
+                tx_h = Self::format_bytes(unattr_tx),
+                tot_h = Self::format_bytes(unattr_total),
+                rx = unattr_rx,
+                tx = unattr_tx,
+                tot = unattr_total,
+                share = unattr_share,
             ));
             row_num += 1;
         }
@@ -448,7 +486,13 @@ impl Exporter {
             ExportFormat::Csv => {
                 Self::generate_csv(apps, date_range_label, system_rx, system_tx).into_bytes()
             }
-            ExportFormat::Xlsx => Self::generate_xlsx(apps, date_range_label, system_rx, system_tx),
+            ExportFormat::Xlsx => {
+                let data = Self::generate_xlsx(apps, date_range_label, system_rx, system_tx);
+                if data.len() > u32::MAX as usize {
+                    return Err("Export archive exceeds ZIP32 4 GiB limit".to_string());
+                }
+                data
+            }
         };
 
         let mut file = File::create(&file_path)
@@ -485,8 +529,18 @@ fn csv_escape(input: &str) -> String {
     neutralize_formula(input).replace('"', "\"\"")
 }
 
-fn xml_escape(input: &str) -> String {
+fn strip_xml_control_chars(input: &str) -> String {
     input
+        .chars()
+        .filter(|&c| {
+            let code = c as u32;
+            c == '\t' || c == '\n' || c == '\r' || (code >= 0x20 && code != 0xFFFE && code != 0xFFFF)
+        })
+        .collect()
+}
+
+fn xml_escape(input: &str) -> String {
+    strip_xml_control_chars(input)
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
@@ -509,14 +563,25 @@ fn crc32(data: &[u8]) -> u32 {
 
 /// Zero-dependency pure-Rust ZIP builder (STORE method 0, UTF-8 filenames) for OOXML `.xlsx`.
 fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    build_zip_checked(entries).expect("OOXML archive exceeded ZIP32 bounds")
+}
+
+fn build_zip_checked(entries: &[(&str, &[u8])]) -> Result<Vec<u8>, String> {
+    if entries.len() > u16::MAX as usize {
+        return Err("Too many entries for ZIP32 archive".to_string());
+    }
     let mut out = Vec::new();
     let mut central_dir = Vec::new();
 
     for &(name, data) in entries {
         let name_bytes = name.as_bytes();
-        let offset = out.len() as u32;
+        let name_len = u16::try_from(name_bytes.len())
+            .map_err(|_| format!("ZIP entry name too long: {}", name))?;
+        let offset = u32::try_from(out.len())
+            .map_err(|_| "ZIP32 offset overflow (>4 GiB)".to_string())?;
+        let size = u32::try_from(data.len())
+            .map_err(|_| format!("ZIP entry exceeds 4 GiB: {}", name))?;
         let checksum = crc32(data);
-        let size = data.len() as u32;
 
         // Local file header
         out.extend_from_slice(&0x0403_4B50u32.to_le_bytes());
@@ -528,7 +593,7 @@ fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         out.extend_from_slice(&checksum.to_le_bytes());
         out.extend_from_slice(&size.to_le_bytes());
         out.extend_from_slice(&size.to_le_bytes());
-        out.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+        out.extend_from_slice(&name_len.to_le_bytes());
         out.extend_from_slice(&0u16.to_le_bytes()); // extra len
         out.extend_from_slice(name_bytes);
         out.extend_from_slice(data);
@@ -544,7 +609,7 @@ fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         central_dir.extend_from_slice(&checksum.to_le_bytes());
         central_dir.extend_from_slice(&size.to_le_bytes());
         central_dir.extend_from_slice(&size.to_le_bytes());
-        central_dir.extend_from_slice(&(name_bytes.len() as u16).to_le_bytes());
+        central_dir.extend_from_slice(&name_len.to_le_bytes());
         central_dir.extend_from_slice(&0u16.to_le_bytes()); // extra len
         central_dir.extend_from_slice(&0u16.to_le_bytes()); // comment len
         central_dir.extend_from_slice(&0u16.to_le_bytes()); // disk start
@@ -554,21 +619,25 @@ fn build_zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
         central_dir.extend_from_slice(name_bytes);
     }
 
-    let cd_offset = out.len() as u32;
-    let cd_size = central_dir.len() as u32;
+    let cd_offset = u32::try_from(out.len())
+        .map_err(|_| "ZIP32 central directory offset overflow (>4 GiB)".to_string())?;
+    let cd_size = u32::try_from(central_dir.len())
+        .map_err(|_| "ZIP32 central directory size overflow (>4 GiB)".to_string())?;
+    let entry_count = u16::try_from(entries.len())
+        .map_err(|_| "ZIP32 entry count overflow".to_string())?;
     out.extend_from_slice(&central_dir);
 
     // End of central directory record
     out.extend_from_slice(&0x0605_4B50u32.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes()); // disk number
     out.extend_from_slice(&0u16.to_le_bytes()); // cd start disk
-    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
-    out.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+    out.extend_from_slice(&entry_count.to_le_bytes());
+    out.extend_from_slice(&entry_count.to_le_bytes());
     out.extend_from_slice(&cd_size.to_le_bytes());
     out.extend_from_slice(&cd_offset.to_le_bytes());
     out.extend_from_slice(&0u16.to_le_bytes()); // comment len
 
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -607,5 +676,35 @@ mod tests {
     #[test]
     fn crc32_matches_standard_vector() {
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn xlsx_strips_control_chars_and_adds_unattributed_row() {
+        let apps = vec![AppUsage {
+            package_name: "com.test.bad\u{0007}pkg".to_string(),
+            app_name: "Bad\u{0000}App".to_string(),
+            rx_bytes: 1000,
+            tx_bytes: 500,
+            total_bytes: 1500,
+            connection_count: 1,
+            foreground_time_ms: Some(0),
+            icon_base64: None,
+        }];
+        let zip = Exporter::generate_xlsx(&apps, "Today", 2000, 1000);
+        let text = String::from_utf8_lossy(&zip);
+        let sheet_start = text.find("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet").unwrap();
+        let sheet_end = text[sheet_start..].find("</worksheet>").unwrap() + sheet_start + "</worksheet>".len();
+        let sheet_xml = &text[sheet_start..sheet_end];
+        assert!(!sheet_xml.contains('\u{0000}') && !sheet_xml.contains('\u{0007}'));
+        assert!(sheet_xml.contains("BadApp"));
+        assert!(sheet_xml.contains("com.test.badpkg"));
+        assert!(sheet_xml.contains("Unattributed / Other Traffic"));
+        assert!(sheet_xml.contains("<v>1500</v>"));
+
+        // Verify EOCD record structure and entry count (6 OOXML parts)
+        let eocd_start = zip.len() - 22;
+        assert_eq!(&zip[eocd_start..eocd_start + 4], &[0x50, 0x4B, 0x05, 0x06]);
+        let total_entries = u16::from_le_bytes([zip[eocd_start + 10], zip[eocd_start + 11]]);
+        assert_eq!(total_entries, 6);
     }
 }

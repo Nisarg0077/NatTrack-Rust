@@ -46,8 +46,8 @@
   --nt-nav-border: color-mix(in srgb, var(--m3-outline-variant) 62%, transparent);
   --nt-nav-inset: inset 0 1px 0 color-mix(in srgb, var(--m3-on-surface) 10%, transparent);
   --nt-nav-shadow: 0 14px 36px rgba(0, 0, 0, 0.38), 0 4px 12px rgba(0, 0, 0, 0.22);
-  --nt-nav-indicator-shadow: 0 4px 14px color-mix(in srgb, var(--m3-primary) 26%, transparent), inset 0 1px 0 color-mix(in srgb, var(--m3-on-primary-container) 16%, transparent);
-  --nt-nav-indicator-border: color-mix(in srgb, var(--m3-primary) 30%, transparent);
+  --nt-nav-indicator-shadow: none;
+  --nt-nav-indicator-border: transparent;
 }
 
 :root.ui-android.theme-light {
@@ -92,8 +92,8 @@
   --nt-nav-border: color-mix(in srgb, var(--m3-outline-variant) 65%, transparent);
   --nt-nav-inset: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   --nt-nav-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 3px 10px rgba(0, 0, 0, 0.06);
-  --nt-nav-indicator-shadow: 0 3px 10px color-mix(in srgb, var(--m3-primary) 22%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  --nt-nav-indicator-border: color-mix(in srgb, var(--m3-primary) 24%, transparent);
+  --nt-nav-indicator-shadow: none;
+  --nt-nav-indicator-border: transparent;
 }
 
 .m3-root {

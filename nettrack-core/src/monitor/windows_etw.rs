@@ -101,8 +101,12 @@ mod win_etw_impl {
         PROCESS_TRACE_MODE_REAL_TIME, TRACE_LEVEL_INFORMATION, WNODE_FLAG_TRACED_GUID,
     };
 
-    const SESSION_NAME: &str = "NetTrack-Kernel-Network";
+    const SESSION_PREFIX: &str = "NetTrack-Kernel-Network";
     const INVALID_PROCESSTRACE_HANDLE: u64 = u64::MAX;
+
+    fn instance_session_name() -> String {
+        format!("{}-{}", SESSION_PREFIX, std::process::id())
+    }
 
     /// Microsoft-Windows-Kernel-Network provider GUID
     /// `{7dd42a49-5329-4832-8dfd-43d979153a88}`
@@ -163,6 +167,7 @@ mod win_etw_impl {
     pub struct WindowsEtwCollector {
         active: Arc<AtomicBool>,
         table: Arc<Mutex<EtwByteTable>>,
+        session_name: String,
         session_handle: u64,
         trace_handle: u64,
         worker: Option<JoinHandle<()>>,
@@ -185,7 +190,8 @@ mod win_etw_impl {
                 return None;
             }
 
-            let session_wide = to_wide_null(SESSION_NAME);
+            let session_name = instance_session_name();
+            let session_wide = to_wide_null(&session_name);
             let mut props_buf = alloc_trace_properties(session_wide.len());
             let mut session_handle = CONTROLTRACE_HANDLE { Value: 0 };
 
@@ -282,7 +288,7 @@ mod win_etw_impl {
             let active = Arc::new(AtomicBool::new(true));
 
             let mut logfile: EVENT_TRACE_LOGFILEW = unsafe { std::mem::zeroed() };
-            let mut logger_name = to_wide_null(SESSION_NAME);
+            let mut logger_name = to_wide_null(&session_name);
             logfile.LoggerName = logger_name.as_mut_ptr();
             logfile.Anonymous1.ProcessTraceMode =
                 PROCESS_TRACE_MODE_REAL_TIME | PROCESS_TRACE_MODE_EVENT_RECORD;
@@ -353,6 +359,7 @@ mod win_etw_impl {
             Some(Self {
                 active,
                 table,
+                session_name,
                 session_handle: session_handle.Value,
                 trace_handle: trace_handle_val,
                 worker,
@@ -375,7 +382,7 @@ mod win_etw_impl {
             if !self.active.swap(false, Ordering::SeqCst) && self.worker.is_none() {
                 return;
             }
-            let session_wide = to_wide_null(SESSION_NAME);
+            let session_wide = to_wide_null(&self.session_name);
             let mut stop_buf = alloc_trace_properties(session_wide.len());
             unsafe {
                 let _ = ControlTraceW(

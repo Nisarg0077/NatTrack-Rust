@@ -69,6 +69,7 @@ pub fn parse_kernel_network_event(opcode: u8, payload: &[u8]) -> Option<ParsedNe
 #[derive(Default)]
 struct EtwByteTable {
     per_pid: HashMap<u32, (u64, u64)>, // pid -> (rx_bytes, tx_bytes)
+    events_recorded: u64,
 }
 
 #[cfg(windows)]
@@ -79,6 +80,11 @@ impl EtwByteTable {
             NetworkDirection::Rx => entry.0 = entry.0.saturating_add(event.size_bytes),
             NetworkDirection::Tx => entry.1 = entry.1.saturating_add(event.size_bytes),
         }
+        self.events_recorded = self.events_recorded.saturating_add(1);
+    }
+
+    fn has_events(&self) -> bool {
+        self.events_recorded > 0
     }
 
     fn snapshot(&self) -> HashMap<u32, (u64, u64)> {
@@ -141,6 +147,9 @@ mod win_etw_impl {
     }
 
     unsafe extern "system" fn event_record_callback(record: *mut EVENT_RECORD) {
+        use std::sync::atomic::AtomicU64;
+        static LOGGED_EVENTS: AtomicU64 = AtomicU64::new(0);
+
         if record.is_null() {
             return;
         }
@@ -149,17 +158,33 @@ mod win_etw_impl {
         if ctx.is_null() {
             return;
         }
-        if rec.UserData.is_null() || rec.UserDataLength < 8 {
-            return;
-        }
-        let payload = std::slice::from_raw_parts(
-            rec.UserData as *const u8,
-            rec.UserDataLength as usize,
-        );
         let opcode = rec.EventHeader.EventDescriptor.Opcode;
-        if let Some(parsed) = parse_kernel_network_event(opcode, payload) {
+        let data_len = rec.UserDataLength;
+        let parsed = if !rec.UserData.is_null() && data_len >= 8 {
+            let payload = std::slice::from_raw_parts(rec.UserData as *const u8, data_len as usize);
+            parse_kernel_network_event(opcode, payload)
+        } else {
+            None
+        };
+
+        let seen = LOGGED_EVENTS.fetch_add(1, Ordering::Relaxed);
+        if seen < 5 {
+            log_event(
+                LogCategory::Sampling,
+                LogLevel::Info,
+                format!(
+                    "ETW sample #{}: opcode={}, user_data_len={}, parsed={:?}",
+                    seen + 1,
+                    opcode,
+                    data_len,
+                    parsed
+                ),
+            );
+        }
+
+        if let Some(ev) = parsed {
             if let Ok(mut table) = (*ctx).lock() {
-                table.record(parsed);
+                table.record(ev);
             }
         }
     }
@@ -368,6 +393,14 @@ mod win_etw_impl {
 
         pub fn is_active(&self) -> bool {
             self.active.load(Ordering::Relaxed)
+        }
+
+        /// Returns true only after at least one valid TCP/UDP byte event has been captured.
+        pub fn has_events(&self) -> bool {
+            self.table
+                .lock()
+                .map(|t| t.has_events())
+                .unwrap_or(false)
         }
 
         /// Return cumulative (rx_bytes, tx_bytes) captured per PID since session start.

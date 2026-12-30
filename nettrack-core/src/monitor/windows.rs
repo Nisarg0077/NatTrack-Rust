@@ -326,7 +326,9 @@ impl NetworkMonitor for WindowsNetworkMonitor {
     }
 
     fn is_exact_per_app(&self) -> bool {
-        self.etw.as_ref().is_some_and(|e| e.is_active())
+        self.etw
+            .as_ref()
+            .is_some_and(|e| e.is_active() && e.has_events())
     }
 
     fn get_process_network_usage(&self) -> Result<Vec<AppUsage>, String> {

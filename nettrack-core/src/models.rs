@@ -131,6 +131,10 @@ fn default_monet_enabled() -> bool {
     true
 }
 
+fn default_auto_check_updates() -> bool {
+    true
+}
+
 /// Global user & runtime telemetry settings
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TelemetrySettings {
@@ -140,6 +144,8 @@ pub struct TelemetrySettings {
     pub theme: String, // "system", "dark", "light"
     #[serde(default = "default_monet_enabled")]
     pub monet_enabled: bool,
+    #[serde(default = "default_auto_check_updates")]
+    pub auto_check_updates: bool,
     pub monthly_data_limit_mb: Option<u64>,
     pub alert_threshold_percent: Option<u8>,
 }
@@ -152,6 +158,7 @@ impl Default for TelemetrySettings {
             minimize_to_tray: true,
             theme: "system".to_string(),
             monet_enabled: true,
+            auto_check_updates: true,
             monthly_data_limit_mb: None,
             alert_threshold_percent: Some(85),
         }

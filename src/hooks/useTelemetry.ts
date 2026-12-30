@@ -64,6 +64,7 @@ export function useTelemetry() {
     minimize_to_tray: true,
     theme: 'system',
     monet_enabled: true,
+    auto_check_updates: true,
     monthly_data_limit_mb: 51200,
     alert_threshold_percent: 85,
   });
@@ -179,20 +180,22 @@ export function useTelemetry() {
       if (sys.platform === 'android') {
         refreshAndroidPermissions(true);
       }
-      // Silent startup check for newer GitHub releases
-      checkGitHubReleaseUpdate(sys.app_version, sys.platform)
-        .then((info) => {
-          setUpdateInfo(info);
-          if (info.available) {
-            setNotification({
-              id: `update-avail-${Date.now()}`,
-              type: 'info',
-              title: `Update Available (v${info.latest_version})`,
-              message: 'Open Settings to download and install the latest release.',
-            });
-          }
-        })
-        .catch(() => {});
+      // Silent startup check for newer GitHub releases (configurable in Settings)
+      if (userSettings.auto_check_updates !== false) {
+        checkGitHubReleaseUpdate(sys.app_version, sys.platform)
+          .then((info) => {
+            setUpdateInfo(info);
+            if (info.available) {
+              setNotification({
+                id: `update-avail-${Date.now()}`,
+                type: 'info',
+                title: `Update Available (v${info.latest_version})`,
+                message: 'Open Settings to download and install the latest release.',
+              });
+            }
+          })
+          .catch(() => {});
+      }
     } catch (err: any) {
       console.error('[NetTrack] loadInitialData error:', err);
       if (retryCount < 2) {

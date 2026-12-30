@@ -554,6 +554,20 @@ export const MaterialSettings: React.FC<MaterialSettingsProps> = ({
           )}
 
           <div
+            className="pt-2 border-t"
+            style={{ borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 35%, transparent)' }}
+          >
+            <M3Switch
+              label="Auto-check Updates"
+              description="Query GitHub Releases when NetTrack opens"
+              checked={settings.auto_check_updates ?? true}
+              onChange={(checked) =>
+                onUpdateSettings({ ...settings, auto_check_updates: checked })
+              }
+            />
+          </div>
+
+          <div
             className="pt-2 border-t space-y-1.5 text-[11px]"
             style={{ borderColor: 'color-mix(in srgb, var(--m3-outline-variant) 35%, transparent)' }}
           >

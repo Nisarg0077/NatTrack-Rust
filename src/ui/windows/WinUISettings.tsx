@@ -348,6 +348,16 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
             )}
           </div>
         </div>
+        <div className="pt-3 mt-3 border-t border-[var(--win-stroke)]">
+          <WinUIToggleSwitch
+            label="Check for Updates on Startup"
+            description="Query GitHub Releases automatically when NetTrack opens (turn off for zero startup network requests)"
+            checked={settings.auto_check_updates ?? true}
+            onChange={(checked) =>
+              onUpdateSettings({ ...settings, auto_check_updates: checked })
+            }
+          />
+        </div>
       </WinUICard>
 
       {/* 5. Diagnostics */}

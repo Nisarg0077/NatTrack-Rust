@@ -21,7 +21,7 @@ The codebase enforces a strict separation between system telemetry and presentat
 - **Domain State (`src/hooks/useTelemetry.ts`)**: A presentation-agnostic React hook coordinating 1-second throughput polling, date-range filtering, theme persistence, and export workflows.
 - **Platform-Native Interfaces (`src/ui/windows/` & `src/ui/android/`)**: Automatically selects **WinUI 3** on desktop or **Material 3 Expressive** on mobile.
 
-> **Local-First Privacy**: All network metrics are collected, processed, and persisted locally on-device with zero cloud telemetry. The only external request is an optional, user-initiated check against GitHub Releases for app updates.
+> **Local-First Privacy**: All network metrics are collected, processed, and persisted locally on-device with zero cloud telemetry. The only external request is checking GitHub Releases for app updates (enabled on startup by default and configurable/disableable in Settings).
 
 ---
 

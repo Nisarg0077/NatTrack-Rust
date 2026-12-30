@@ -69,6 +69,7 @@ export interface TelemetrySettings {
   minimize_to_tray: boolean;
   theme: ThemePreference;
   monet_enabled?: boolean;
+  auto_check_updates?: boolean;
   monthly_data_limit_mb?: number | null;
   alert_threshold_percent?: number | null;
 }

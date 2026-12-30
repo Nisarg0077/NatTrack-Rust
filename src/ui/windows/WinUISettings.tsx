@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Moon, Sun, Monitor, Palette, Download, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 import { WinUICard, WinUISegmented, WinUIToggleSwitch, WinUIButton } from './WinUIComponents';
+import { ChangelogModal } from '../../components/common/ChangelogModal';
 import { TauriClient } from '../../services/tauri';
 import type {
   TelemetrySettings,
@@ -52,6 +53,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
     currentThreshold > 0 ? String(currentThreshold) : '80'
   );
   const [diagnostics, setDiagnostics] = useState<DiagnosticsInfo | null>(null);
+  const [showChangelog, setShowChangelog] = useState(false);
 
   useEffect(() => {
     TauriClient.getDiagnostics().then(setDiagnostics).catch(() => {});
@@ -318,7 +320,14 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
                 : 'Check Nisarg0077/NatTrack-Rust releases on GitHub'}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <WinUIButton
+              variant="subtle"
+              onClick={() => setShowChangelog(true)}
+              icon={<Sparkles size={13} />}
+            >
+              What&apos;s New
+            </WinUIButton>
             <WinUIButton
               variant="standard"
               onClick={onCheckForUpdates}
@@ -399,6 +408,13 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
           </div>
         </div>
       </WinUICard>
+
+      <ChangelogModal
+        isOpen={showChangelog}
+        onClose={() => setShowChangelog(false)}
+        currentVersion={systemInfo?.app_version || '2.1.0'}
+        variant="windows"
+      />
     </div>
   );
 };

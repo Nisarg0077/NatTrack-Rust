@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::RwLock;
 use std::time::{Duration, Instant};
 
-use windows_sys::Win32::Foundation::{CloseHandle, NO_ERROR};
+use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, NO_ERROR};
 use windows_sys::Win32::NetworkManagement::IpHelper::{
     FreeMibTable, GetExtendedTcpTable, GetExtendedUdpTable, GetIfTable2, MIB_IF_ROW2,
     MIB_IF_TABLE2, MIB_TCPTABLE_OWNER_PID, MIB_UDPTABLE_OWNER_PID,
@@ -16,7 +16,7 @@ use windows_sys::Win32::Security::{
     GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY,
 };
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcess, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW,
+    GetCurrentProcess, GetProcessTimes, OpenProcess, OpenProcessToken, QueryFullProcessImageNameW,
     PROCESS_QUERY_LIMITED_INFORMATION,
 };
 
@@ -25,7 +25,8 @@ use super::windows_etw::WindowsEtwCollector;
 use super::NetworkMonitor;
 
 pub struct WindowsNetworkMonitor {
-    pid_cache: RwLock<HashMap<u32, (String, Instant)>>,
+    // pid -> (executable_name, process_creation_filetime, cached_at)
+    pid_cache: RwLock<HashMap<u32, (String, u64, Instant)>>,
     etw: Option<WindowsEtwCollector>,
 }
 
@@ -63,13 +64,28 @@ impl WindowsNetworkMonitor {
     /// Human-readable description of the active Windows attribution capability.
     pub fn attribution_backend_status() -> &'static str {
         if Self::is_process_elevated() {
-            "Elevated (ETW-capable; socket-table estimation active until ETW collector lands)"
+            "Elevated (ETW per-PID byte counters active)"
         } else {
-            "Standard user (socket-table estimation; run elevated for future ETW support)"
+            "Standard user (socket-table estimation; run as Administrator for exact ETW per-PID counters)"
         }
     }
 
-    /// Resolve a process ID to an executable file name with caching
+    unsafe fn query_process_creation_time(handle: windows_sys::Win32::Foundation::HANDLE) -> u64 {
+        let mut creation = FILETIME {
+            dwLowDateTime: 0,
+            dwHighDateTime: 0,
+        };
+        let mut exit = creation;
+        let mut kernel = creation;
+        let mut user = creation;
+        if GetProcessTimes(handle, &mut creation, &mut exit, &mut kernel, &mut user) != 0 {
+            ((creation.dwHighDateTime as u64) << 32) | (creation.dwLowDateTime as u64)
+        } else {
+            0
+        }
+    }
+
+    /// Resolve a process ID to an executable file name with creation-time PID-reuse protection
     fn resolve_process_name(&self, pid: u32) -> String {
         if pid == 0 {
             return "System Idle Process".to_string();
@@ -78,45 +94,49 @@ impl WindowsNetworkMonitor {
             return "System".to_string();
         }
 
-        // Check cache first (short 30s TTL to limit stale entries on PID reuse)
-        if let Ok(cache) = self.pid_cache.read() {
-            if let Some((name, time)) = cache.get(&pid) {
-                if time.elapsed() < Duration::from_secs(30) {
-                    return name.clone();
-                }
-            }
-        }
-
-        // Query Win32 process
-        let name = unsafe {
+        // Open process to verify creation time against cache so reused PIDs never inherit stale names
+        let (name, creation_time) = unsafe {
             let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if handle.is_null() {
-                format!("PID:{}", pid)
-            } else {
-                let mut buffer = [0u16; 1024];
-                let mut size = buffer.len() as u32;
-                let success = QueryFullProcessImageNameW(handle, 0, buffer.as_mut_ptr(), &mut size);
-                CloseHandle(handle);
+                return format!("PID:{}", pid);
+            }
 
-                if success != 0 && size > 0 {
-                    let os_str = OsString::from_wide(&buffer[..size as usize]);
-                    if let Ok(path_str) = os_str.into_string() {
-                        Path::new(&path_str)
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .map(|s| s.to_string())
-                            .unwrap_or(path_str)
-                    } else {
-                        format!("PID:{}", pid)
+            let creation_time = Self::query_process_creation_time(handle);
+            if creation_time != 0 {
+                if let Ok(cache) = self.pid_cache.read() {
+                    if let Some((cached_name, cached_ct, time)) = cache.get(&pid) {
+                        if *cached_ct == creation_time && time.elapsed() < Duration::from_secs(30) {
+                            CloseHandle(handle);
+                            return cached_name.clone();
+                        }
                     }
+                }
+            }
+
+            let mut buffer = [0u16; 1024];
+            let mut size = buffer.len() as u32;
+            let success = QueryFullProcessImageNameW(handle, 0, buffer.as_mut_ptr(), &mut size);
+            CloseHandle(handle);
+
+            let resolved = if success != 0 && size > 0 {
+                let os_str = OsString::from_wide(&buffer[..size as usize]);
+                if let Ok(path_str) = os_str.into_string() {
+                    Path::new(&path_str)
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .map(|s| s.to_string())
+                        .unwrap_or(path_str)
                 } else {
                     format!("PID:{}", pid)
                 }
-            }
+            } else {
+                format!("PID:{}", pid)
+            };
+            (resolved, creation_time)
         };
 
         if let Ok(mut cache) = self.pid_cache.write() {
-            cache.insert(pid, (name.clone(), Instant::now()));
+            cache.insert(pid, (name.clone(), creation_time, Instant::now()));
         }
 
         name
@@ -232,7 +252,7 @@ impl WindowsNetworkMonitor {
 
         // Prune expired PID entries so exited/reused PIDs do not accumulate
         if let Ok(mut cache) = self.pid_cache.write() {
-            cache.retain(|_, (_, ts)| ts.elapsed() < Duration::from_secs(30));
+            cache.retain(|_, (_, _, ts)| ts.elapsed() < Duration::from_secs(30));
         }
 
         app_conns

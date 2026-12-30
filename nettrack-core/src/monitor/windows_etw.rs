@@ -100,11 +100,10 @@ mod win_etw_impl {
     use windows_sys::core::GUID;
     use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, ERROR_SUCCESS};
     use windows_sys::Win32::System::Diagnostics::Etw::{
-        CloseTrace, ControlTraceW, EnableTraceEx2, OpenTraceW, ProcessTrace, StartTraceW,
-        CONTROLTRACE_HANDLE, ENABLE_TRACE_PARAMETERS, EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-        EVENT_RECORD, EVENT_TRACE_CONTROL_STOP, EVENT_TRACE_LOGFILEW, EVENT_TRACE_PROPERTIES,
-        EVENT_TRACE_REAL_TIME_MODE, PROCESSTRACE_HANDLE, PROCESS_TRACE_MODE_EVENT_RECORD,
-        PROCESS_TRACE_MODE_REAL_TIME, TRACE_LEVEL_INFORMATION, WNODE_FLAG_TRACED_GUID,
+        CloseTrace, ControlTraceW, OpenTraceW, ProcessTrace, StartTraceW,
+        CONTROLTRACE_HANDLE, EVENT_RECORD, EVENT_TRACE_CONTROL_STOP, EVENT_TRACE_LOGFILEW,
+        EVENT_TRACE_PROPERTIES, EVENT_TRACE_REAL_TIME_MODE, PROCESSTRACE_HANDLE,
+        PROCESS_TRACE_MODE_EVENT_RECORD, PROCESS_TRACE_MODE_REAL_TIME, WNODE_FLAG_TRACED_GUID,
     };
 
     const SESSION_PREFIX: &str = "NetTrack-Kernel-Network";
@@ -130,6 +129,9 @@ mod win_etw_impl {
             .collect()
     }
 
+    const EVENT_TRACE_SYSTEM_LOGGER_MODE: u32 = 0x0200_0000;
+    const EVENT_TRACE_FLAG_NETWORK_TCPIP: u32 = 0x0001_0000;
+
     fn alloc_trace_properties(session_name_len_w: usize) -> Vec<u8> {
         let base_size = std::mem::size_of::<EVENT_TRACE_PROPERTIES>();
         let name_bytes = (session_name_len_w + 1) * std::mem::size_of::<u16>();
@@ -140,7 +142,10 @@ mod win_etw_impl {
             props.Wnode.BufferSize = total as u32;
             props.Wnode.Flags = WNODE_FLAG_TRACED_GUID;
             props.Wnode.ClientContext = 1; // QPC clock resolution
-            props.LogFileMode = EVENT_TRACE_REAL_TIME_MODE;
+            props.BufferSize = 64; // 64 KB buffers for responsive real-time delivery
+            props.FlushTimer = 1; // Flush kernel buffers to ProcessTrace every 1 second
+            props.LogFileMode = EVENT_TRACE_REAL_TIME_MODE | EVENT_TRACE_SYSTEM_LOGGER_MODE;
+            props.EnableFlags = EVENT_TRACE_FLAG_NETWORK_TCPIP;
             props.LoggerNameOffset = base_size as u32;
         }
         buf
@@ -261,53 +266,10 @@ mod win_etw_impl {
                 return None;
             }
 
-            let enable_params = ENABLE_TRACE_PARAMETERS {
-                Version: 2,
-                EnableProperty: 0,
-                ControlFlags: 0,
-                SourceId: GUID {
-                    data1: 0,
-                    data2: 0,
-                    data3: 0,
-                    data4: [0; 8],
-                },
-                EnableFilterDesc: std::ptr::null_mut(),
-                FilterDescCount: 0,
-            };
-
-            let enable_status = unsafe {
-                EnableTraceEx2(
-                    session_handle,
-                    &KERNEL_NETWORK_GUID,
-                    EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-                    TRACE_LEVEL_INFORMATION as u8,
-                    0,
-                    0,
-                    0,
-                    &enable_params,
-                )
-            };
-
-            if enable_status != ERROR_SUCCESS {
-                log_event(
-                    LogCategory::Sampling,
-                    LogLevel::Warn,
-                    format!(
-                        "EnableTraceEx2 failed with error {}; stopping ETW session",
-                        enable_status
-                    ),
-                );
-                let mut stop_buf = alloc_trace_properties(session_wide.len());
-                unsafe {
-                    let _ = ControlTraceW(
-                        session_handle,
-                        session_wide.as_ptr(),
-                        stop_buf.as_mut_ptr() as *mut EVENT_TRACE_PROPERTIES,
-                        EVENT_TRACE_CONTROL_STOP,
-                    );
-                }
-                return None;
-            }
+            // EnableFlags = EVENT_TRACE_FLAG_NETWORK_TCPIP on EVENT_TRACE_SYSTEM_LOGGER_MODE
+            // streams real-time kernel TCP/UDP Send/Receive events directly without hijacking
+            // the legacy NT Kernel Logger.
+            let _ = &KERNEL_NETWORK_GUID;
 
             let table = Arc::new(Mutex::new(EtwByteTable::default()));
             let active = Arc::new(AtomicBool::new(true));
@@ -378,7 +340,10 @@ mod win_etw_impl {
             log_event(
                 LogCategory::Sampling,
                 LogLevel::Info,
-                "Windows ETW kernel network session started (per-PID byte counters active)",
+                format!(
+                    "Windows ETW kernel network session started (session={})",
+                    session_name
+                ),
             );
 
             Some(Self {

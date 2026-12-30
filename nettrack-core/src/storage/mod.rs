@@ -8,6 +8,7 @@ use chrono::{Local, NaiveDate, Timelike};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
+use crate::diagnostics::{log_event, LogCategory, LogLevel};
 use crate::models::{
     AppUsage, DailyTelemetry, DatabaseBackupRecord, DateRangeFilter, ExportRecord,
     TelemetrySettings,
@@ -78,16 +79,38 @@ impl TelemetryStorage {
     pub fn new(mut data_dir: PathBuf) -> Result<Self, String> {
         // Ensure data_dir is writable; if not, try fallback paths (especially crucial on Android)
         if fs::create_dir_all(&data_dir).is_err() {
+            let original = data_dir.clone();
             let fallback = Self::default_storage_dir();
             if fs::create_dir_all(&fallback).is_ok() {
+                log_event(
+                    LogCategory::Storage,
+                    LogLevel::Warn,
+                    format!(
+                        "Primary storage dir {:?} not writable; falling back to {:?}",
+                        original, fallback
+                    ),
+                );
                 data_dir = fallback;
             } else {
                 let temp = std::env::temp_dir().join("nettrack_data");
                 if fs::create_dir_all(&temp).is_ok() {
+                    log_event(
+                        LogCategory::Storage,
+                        LogLevel::Warn,
+                        format!(
+                            "Default storage dir {:?} not writable; falling back to temp {:?}",
+                            fallback, temp
+                        ),
+                    );
                     data_dir = temp;
                 } else {
                     data_dir = std::env::temp_dir();
                     let _ = fs::create_dir_all(&data_dir);
+                    log_event(
+                        LogCategory::Storage,
+                        LogLevel::Warn,
+                        format!("Using OS temp dir {:?} for storage", data_dir),
+                    );
                 }
             }
         }
@@ -95,17 +118,35 @@ impl TelemetryStorage {
         let state_file = data_dir.join("state.json");
         let state = if state_file.exists() {
             match File::open(&state_file) {
-                Ok(f) => serde_json::from_reader(BufReader::new(f)).unwrap_or_default(),
-                Err(_) => PersistentState::default(),
+                Ok(f) => match serde_json::from_reader(BufReader::new(f)) {
+                    Ok(parsed) => parsed,
+                    Err(e) => {
+                        log_event(
+                            LogCategory::Storage,
+                            LogLevel::Warn,
+                            format!(
+                                "Corrupt state.json at {:?} ({}); falling back to default state",
+                                state_file, e
+                            ),
+                        );
+                        PersistentState::default()
+                    }
+                },
+                Err(e) => {
+                    log_event(
+                        LogCategory::Storage,
+                        LogLevel::Warn,
+                        format!("Failed to read state.json at {:?} ({}); using defaults", state_file, e),
+                    );
+                    PersistentState::default()
+                }
             }
         } else {
             PersistentState::default()
         };
 
         let db_path = data_dir.join("nettrack.db");
-        let conn = Connection::open(&db_path)
-            .map_err(|e| format!("Failed to open SQLite database: {}", e))?;
-        Self::init_db_schema(&conn)?;
+        let conn = Self::open_verified_db(&db_path)?;
 
         let today_str = Local::now().format("%Y-%m-%d").to_string();
         let db_mutex = Mutex::new(conn);
@@ -151,6 +192,66 @@ impl TelemetryStorage {
              PRIMARY KEY (date, package_name)
          );",
     )];
+
+    fn open_verified_db(db_path: &Path) -> Result<Connection, String> {
+        let first_attempt = Connection::open(db_path)
+            .map_err(|e| format!("Failed to open SQLite database: {}", e))
+            .and_then(|conn| {
+                Self::check_db_integrity(&conn)?;
+                Self::init_db_schema(&conn)?;
+                Ok(conn)
+            });
+
+        match first_attempt {
+            Ok(conn) => Ok(conn),
+            Err(err) if db_path.exists() => {
+                let quarantined = Self::quarantine_corrupt_db(db_path)?;
+                log_event(
+                    LogCategory::Storage,
+                    LogLevel::Error,
+                    format!(
+                        "SQLite database {:?} failed check ({}); quarantined to {:?} and recreated fresh DB",
+                        db_path, err, quarantined
+                    ),
+                );
+                let fresh = Connection::open(db_path)
+                    .map_err(|e| format!("Failed to recreate SQLite database: {}", e))?;
+                Self::init_db_schema(&fresh)?;
+                Ok(fresh)
+            }
+            Err(err) => Err(err),
+        }
+    }
+
+    fn check_db_integrity(conn: &Connection) -> Result<(), String> {
+        let result: String = conn
+            .query_row("PRAGMA quick_check(1)", [], |row| row.get(0))
+            .map_err(|e| format!("SQLite integrity check failed: {}", e))?;
+        if result.eq_ignore_ascii_case("ok") {
+            Ok(())
+        } else {
+            Err(format!("SQLite integrity check reported: {}", result))
+        }
+    }
+
+    fn quarantine_corrupt_db(db_path: &Path) -> Result<PathBuf, String> {
+        let ts = Local::now().format("%Y%m%d_%H%M%S_%3f").to_string();
+        let quarantine_name = format!("nettrack.db.corrupt-{}", ts);
+        let quarantine_path = db_path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join(&quarantine_name);
+        fs::rename(db_path, &quarantine_path)
+            .map_err(|e| format!("Failed to quarantine corrupt database: {}", e))?;
+        for suffix in ["-wal", "-shm"] {
+            let sidecar = PathBuf::from(format!("{}{}", db_path.display(), suffix));
+            if sidecar.exists() {
+                let sidecar_dest = PathBuf::from(format!("{}{}", quarantine_path.display(), suffix));
+                let _ = fs::rename(&sidecar, &sidecar_dest);
+            }
+        }
+        Ok(quarantine_path)
+    }
 
     fn init_db_schema(conn: &Connection) -> Result<(), String> {
         conn.execute_batch(

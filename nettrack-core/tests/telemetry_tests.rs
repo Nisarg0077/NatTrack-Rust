@@ -343,3 +343,164 @@ fn test_etw_kernel_network_event_parser() {
     assert!(parse_kernel_network_event(10, &[0u8; 4]).is_none());
     assert!(parse_kernel_network_event(10, &make_payload(42, 0)).is_none());
 }
+
+#[test]
+fn test_corrupt_sqlite_db_recovery() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_corrupt_db_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    std::fs::create_dir_all(&temp_dir).unwrap();
+    let db_path = temp_dir.join("nettrack.db");
+    std::fs::write(&db_path, b"this is definitely not a valid sqlite database file").unwrap();
+
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Auto-quarantine and recover");
+    assert_eq!(storage.get_schema_version(), 1);
+
+    let quarantined_exists = std::fs::read_dir(&temp_dir)
+        .unwrap()
+        .flatten()
+        .any(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .starts_with("nettrack.db.corrupt-")
+        });
+    assert!(quarantined_exists, "corrupt database must be quarantined");
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_corrupt_state_json_falls_back_safely() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_corrupt_state_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    {
+        let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+        storage.record_sample(100, 100, &[]).expect("Baseline");
+        storage
+            .record_sample(100 + 2 * 1024 * 1024, 100 + 512 * 1024, &[])
+            .expect("Delta");
+    }
+
+    // Corrupt state.json while keeping valid SQLite DB
+    std::fs::write(temp_dir.join("state.json"), "{broken json").unwrap();
+    let reopened = TelemetryStorage::new(temp_dir.clone()).expect("Recover with default state");
+    assert_eq!(reopened.get_settings().polling_interval_secs, 60);
+    let today = reopened.get_today_telemetry();
+    assert_eq!(today.total_rx_bytes, 2 * 1024 * 1024);
+    assert_eq!(today.total_tx_bytes, 512 * 1024);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_legacy_backup_import_missing_optional_fields() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_legacy_backup_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let legacy_json = format!(
+        r#"{{
+          "version": 1,
+          "exported_at": "2026-12-01 12:00:00",
+          "state": {{
+            "settings": {{
+              "polling_interval_secs": 30,
+              "start_at_boot": false,
+              "minimize_to_tray": true,
+              "theme": "dark",
+              "monthly_data_limit_mb": 25600,
+              "alert_threshold_percent": 80
+            }},
+            "last_system_rx": 1000,
+            "last_system_tx": 500,
+            "export_history": []
+          }},
+          "days": [
+            {{
+              "date": "{today}",
+              "total_rx_bytes": 1048576,
+              "total_tx_bytes": 524288,
+              "hourly_rx": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+              "hourly_tx": [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+              "apps": {{
+                "com.legacy.app": {{
+                  "package_name": "com.legacy.app",
+                  "app_name": "Legacy App",
+                  "rx_bytes": 1048576,
+                  "tx_bytes": 524288,
+                  "total_bytes": 1572864,
+                  "last_seen_millis": 1700000000000
+                }}
+              }}
+            }}
+          ]
+        }}"#,
+        today = today
+    );
+
+    let rec = storage
+        .import_database_from_json(&legacy_json)
+        .expect("Import legacy v1 backup");
+    assert_eq!(rec.days_count, 1);
+    let settings = storage.get_settings();
+    assert!(settings.monet_enabled);
+    assert!(settings.auto_check_updates);
+    assert_eq!(settings.polling_interval_secs, 30);
+    let apps = storage.get_app_usages(&DateRangeFilter::Today);
+    assert_eq!(apps.len(), 1);
+    assert_eq!(apps[0].foreground_time_ms, None);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_failed_backup_import_preserves_existing_data() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_failed_backup_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+
+    storage.record_sample(100, 100, &[]).expect("Baseline");
+    storage
+        .record_sample(100 + 3 * 1024 * 1024, 100 + 1024 * 1024, &[])
+        .expect("Delta");
+
+    let mut s = storage.get_settings();
+    s.polling_interval_secs = 300;
+    storage.update_settings(s).expect("Update settings");
+
+    assert!(storage.import_database_from_json("not json").is_err());
+    assert!(storage
+        .import_database_from_json(r#"{"version":999,"exported_at":"","state":{"settings":{"polling_interval_secs":60,"start_at_boot":false,"minimize_to_tray":true,"theme":"system","monthly_data_limit_mb":null,"alert_threshold_percent":85},"last_system_rx":0,"last_system_tx":0,"export_history":[]},"days":[]}"#)
+        .is_err());
+
+    let today = storage.get_today_telemetry();
+    assert_eq!(today.total_rx_bytes, 3 * 1024 * 1024);
+    assert_eq!(today.total_tx_bytes, 1024 * 1024);
+    assert_eq!(storage.get_settings().polling_interval_secs, 300);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}
+
+#[test]
+fn test_migration_idempotent_across_reopen() {
+    let temp_dir =
+        std::env::temp_dir().join(format!("nettrack_reopen_mig_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&temp_dir);
+    {
+        let storage = TelemetryStorage::new(temp_dir.clone()).expect("Create storage");
+        assert_eq!(storage.get_schema_version(), 1);
+        storage.record_sample(100, 100, &[]).expect("Baseline");
+        storage.record_sample(1124, 2148, &[]).expect("Delta");
+    }
+    let reopened = TelemetryStorage::new(temp_dir.clone()).expect("Reopen storage");
+    assert_eq!(reopened.get_schema_version(), 1);
+    let today = reopened.get_today_telemetry();
+    assert_eq!(today.total_rx_bytes, 1024);
+    assert_eq!(today.total_tx_bytes, 2048);
+
+    let _ = std::fs::remove_dir_all(temp_dir);
+}

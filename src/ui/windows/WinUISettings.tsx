@@ -312,7 +312,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
             <div className="text-[13px] font-medium text-[var(--win-text-primary)]">
               {updateInfo?.available
                 ? `Update Available: v${updateInfo.latest_version}`
-                : `Installed: v${systemInfo?.app_version || '2.1.0'}`}
+                : `Installed: v${systemInfo?.app_version || '2.2.0'}`}
             </div>
             <div className="text-[12px] text-[var(--win-text-secondary)]">
               {updateInfo?.available
@@ -375,7 +375,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
           </div>
           <div className="py-2 flex justify-between">
             <span className="text-[var(--win-text-secondary)]">App Version</span>
-            <span className="font-medium">v{systemInfo?.app_version || '2.1.0'}</span>
+            <span className="font-medium">v{systemInfo?.app_version || '2.2.0'}</span>
           </div>
           <div className="py-2 flex justify-between">
             <span className="text-[var(--win-text-secondary)]">Database Schema</span>
@@ -422,7 +422,7 @@ export const WinUISettings: React.FC<WinUISettingsProps> = ({
       <ChangelogModal
         isOpen={showChangelog}
         onClose={() => setShowChangelog(false)}
-        currentVersion={systemInfo?.app_version || '2.1.0'}
+        currentVersion={systemInfo?.app_version || '2.2.0'}
         variant="windows"
       />
     </div>

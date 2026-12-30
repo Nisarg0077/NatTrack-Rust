@@ -3,6 +3,16 @@
 All notable changes to **NetTrack Rust** are documented in this file.
 This file is the single source of truth for both GitHub Releases and the in-app **What's New** viewer in Settings.
 
+## v2.2.0 — Live Windows ETW, Reliability Hardening & Auto-Release
+_Released: 2026-12-30_
+
+- **Live Windows Kernel ETW Collector:** Switched elevated `WindowsEtwCollector` to `EVENT_TRACE_SYSTEM_LOGGER_MODE` with `EVENT_TRACE_FLAG_NETWORK_TCPIP` and 1-second buffer flushing (`FlushTimer = 1`), verified capturing real-time TCP/UDP per-PID events on Windows 11. Added per-PID ETW session names, `GetProcessTimes` creation-time PID-reuse protection, and honest `has_events()` gating so **ETW Exact** only displays once real byte events are captured.
+- **Polling & Historical Filter Reliability:** Added latest-request ID tracking so rapid date-filter changes never display stale results under a wrong filter (`RV-001`), and replaced `setInterval` with self-scheduling polling featuring an in-flight guard and `visibilitychange` pause/resume (`RV-003`).
+- **Database Integrity & Recovery:** Added SQLite `PRAGMA quick_check(1)` with automatic corrupt-file quarantine (`nettrack.db.corrupt-<timestamp>`), structured storage diagnostics, and 5 new recovery/legacy-backup regression tests (`RV-004`).
+- **Excel `.xlsx` Accuracy & Validation:** Added an explicit `Unattributed / Other Traffic` row so shares reconcile honestly to system totals, stripped illegal XML 1.0 control characters, and added ZIP32 overflow/bounds checks (`RV-005`).
+- **Configurable Auto-Update & In-App Changelog:** Added `auto_check_updates` toggle in Windows & Android Settings (`RV-006`), aligned privacy docs, added portaled **What's New** modal backed by `CHANGELOG.md`, and normalized platform release filenames (`windows-x64-setup.exe`, `windows-x64-release.msi`, `android-arm64-release.apk`) in the automated GitHub Actions release pipeline.
+- **Android Hardening & Polish:** Added structured `Log.w("NetTrackBridge", ...)` diagnostics across Kotlin bridge catch blocks (`RV-007`), removed the active navbar pill glow shadow, and verified `compileDebugKotlin` + 7/7 on-device QA checks on Redmi Note 10 Pro Max (`NT-009`).
+
 ## v2.1.0 — Floating Glass UI Polish, Monet & True `.xlsx` Export
 _Released: 2026-12-29_
 

@@ -436,7 +436,7 @@ export function useTelemetry() {
     setIsCheckingUpdate(true);
     try {
       const info = await checkGitHubReleaseUpdate(
-        systemInfo?.app_version || '2.1.0',
+        systemInfo?.app_version || '2.2.0',
         systemInfo?.platform || 'windows'
       );
       setUpdateInfo(info);
